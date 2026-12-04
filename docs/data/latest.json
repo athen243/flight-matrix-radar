@@ -1,0 +1,99 @@
+{
+  "ok": true,
+  "data": {
+    "query": {
+      "from": {
+        "code": "CAN",
+        "name": "CAN"
+      },
+      "to": {
+        "code": "DPS",
+        "name": "DPS"
+      },
+      "depart_dates": [
+        "2027-03-03"
+      ],
+      "return_dates": [
+        "2027-03-24"
+      ],
+      "platforms": [
+        "gflights"
+      ],
+      "threshold": 0,
+      "query_time": "2026-12-04 13:13:08"
+    },
+    "results": [
+      {
+        "platform": "gflights",
+        "from": "CAN",
+        "to": "DPS",
+        "date": "2027-03-03",
+        "price": 974.0,
+        "airline": "酷航",
+        "flight_no": "中转1次",
+        "depart_time": "10:45",
+        "arrive_time": "19:00",
+        "fetched_at": "2026-12-04 13:13:00"
+      },
+      {
+        "platform": "gflights",
+        "from": "DPS",
+        "to": "CAN",
+        "date": "2027-03-24",
+        "price": 1483.0,
+        "airline": "越捷",
+        "flight_no": "中转1次",
+        "depart_time": "14:00",
+        "arrive_time": "01:30",
+        "fetched_at": "2026-12-04 13:13:08"
+      }
+    ],
+    "summary": [
+      {
+        "from": "CAN",
+        "to": "DPS",
+        "date": "2027-03-03",
+        "per_platform": {
+          "gflights": 974.0
+        },
+        "min_price": 974.0,
+        "best_platform": "gflights",
+        "best_flight": "酷航中转1次",
+        "best_depart_time": "10:45",
+        "best_arrive_time": "19:00"
+      },
+      {
+        "from": "DPS",
+        "to": "CAN",
+        "date": "2027-03-24",
+        "per_platform": {
+          "gflights": 1483.0
+        },
+        "min_price": 1483.0,
+        "best_platform": "gflights",
+        "best_flight": "越捷中转1次",
+        "best_depart_time": "14:00",
+        "best_arrive_time": "01:30"
+      }
+    ],
+    "trend": {
+      "CAN→DPS 2027-03-03": {
+        "gflights": [
+          {
+            "t": "2026-12-04 13:13:00",
+            "v": 974.0
+          }
+        ]
+      },
+      "DPS→CAN 2027-03-24": {
+        "gflights": [
+          {
+            "t": "2026-12-04 13:13:08",
+            "v": 1483.0
+          }
+        ]
+      }
+    },
+    "generated_at": "2026-12-04T13:13:33.536375Z"
+  }
+}
