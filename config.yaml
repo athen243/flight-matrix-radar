@@ -1,0 +1,115 @@
+# 2027年3月巴厘岛（赶3月8日安宁日）学生党特价监控配置
+# 单程阈值设为 850~1000 元，凑齐往返即可稳稳压在 ¥1,400~1,900 预算内！
+
+routes:
+  # 1. 武汉 ⇄ 巴厘岛（亚航 AK151 主力低价线，郑州普速火车硬座 ¥75 直达武汉）
+  - from: WUH
+    from_name: 武汉
+    to: DPS
+    to_name: 巴厘岛
+    dates:
+      - "2027-03-02"
+      - "2027-03-03"
+      - "2027-03-04"
+    alert_threshold: 950
+
+  - from: DPS
+    from_name: 巴厘岛
+    to: WUH
+    to_name: 武汉
+    dates:
+      - "2027-03-24"
+      - "2027-03-31"
+    alert_threshold: 950
+
+  # 2. 长沙 ⇄ 巴厘岛（亚航 AK191 备选低价池，可与武汉混飞缺口程）
+  - from: CSX
+    from_name: 长沙
+    to: DPS
+    to_name: 巴厘岛
+    dates:
+      - "2027-03-03"
+      - "2027-03-04"
+    alert_threshold: 950
+
+  - from: DPS
+    from_name: 巴厘岛
+    to: CSX
+    to_name: 长沙
+    dates:
+      - "2027-03-24"
+      - "2027-03-31"
+    alert_threshold: 950
+
+  # 3. 广州 ⇄ 巴厘岛（亚航/酷航/翎亚直飞 8B968 地板价池）
+  - from: CAN
+    from_name: 广州
+    to: DPS
+    to_name: 巴厘岛
+    dates:
+      - "2027-03-03"
+      - "2027-03-04"
+    alert_threshold: 850
+
+  - from: DPS
+    from_name: 巴厘岛
+    to: CAN
+    to_name: 广州
+    dates:
+      - "2027-03-24"
+      - "2027-03-31"
+    alert_threshold: 850
+
+  # 4. 郑州 ⇄ 巴厘岛（家门口蹲漏：峇迪航空 OD693 / 厦航 MF891 大促）
+  - from: CGO
+    from_name: 郑州
+    to: DPS
+    to_name: 巴厘岛
+    dates:
+      - "2027-03-03"
+      - "2027-03-04"
+    alert_threshold: 1050
+
+  - from: DPS
+    from_name: 巴厘岛
+    to: CGO
+    to_name: 郑州
+    dates:
+      - "2027-03-24"
+      - "2027-03-31"
+    alert_threshold: 1050
+
+# 国际航线推荐使用 gflights（免验证码极速查全网廉航含税价）+ ctrip_intl（携程国际补贴比价）
+# 若后续监控国内航线（如 CGO->SYX），可改为 [fliggy, qunar, ctrip, tongcheng, tuniu]
+platforms:
+  - gflights
+  - ctrip_intl
+
+schedule:
+  interval_minutes: 90
+  jitter_minutes: 20
+  run_on_start: true
+
+crawler:
+  headless: true
+  timeout_seconds: 45
+  delay_min: 2
+  delay_max: 5
+  debug: false
+  debug_dir: debug
+  user_data_dir: user_data
+
+output:
+  db_path: data/prices.db
+  log_path: logs/monitor.log
+
+notifier:
+  push_drop_min: 30
+  push_rise_min: 80
+  # 推送密钥直接从 GitHub Actions Secrets 读取（SERVERCHAN_SEND_KEY 或 PUSHPLUS_TOKEN），无需明文写在此处
+  serverchan:
+    enabled: true
+    send_key: ""
+  pushplus:
+    enabled: true
+    token: ""
