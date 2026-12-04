@@ -1,0 +1,116 @@
+name: Flight Price Monitor
+
+on:
+  schedule:
+    # 每天北京时间 09:00 / 15:00 / 21:00 / 03:00 自动运行 4 次
+    - cron: '0 1,7,13,19 * * *'
+  workflow_dispatch:
+    inputs:
+      use_custom_inputs:
+        description: '是否临时覆盖 config.yaml？(填 true 则用下方单航线参数；默认 false 直接跑 config.yaml 多航线)'
+        required: false
+        default: 'false'
+      from_code:
+        description: '临时覆盖：出发地三字码 (如 WUH)'
+        required: false
+        default: 'WUH'
+      from_name:
+        description: '临时覆盖：出发地名称 (如 武汉)'
+        required: false
+        default: '武汉'
+      to_code:
+        description: '临时覆盖：目的地三字码 (如 DPS)'
+        required: false
+        default: 'DPS'
+      to_name:
+        description: '临时覆盖：目的地名称 (如 巴厘岛)'
+        required: false
+        default: '巴厘岛'
+      depart_dates:
+        description: '临时覆盖：去程日期, 逗号分隔'
+        required: false
+        default: '2027-03-02,2027-03-03,2027-03-04'
+      return_dates:
+        description: '临时覆盖：回程日期, 逗号分隔'
+        required: false
+        default: '2027-03-24,2027-03-31'
+      platforms:
+        description: '平台: gflights,ctrip_intl,fliggy,tuniu,qunar,tongcheng,ctrip'
+        required: false
+        default: 'gflights,ctrip_intl'
+      threshold:
+        description: '低价提醒阈值（元，单程）'
+        required: false
+        default: '950'
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+jobs:
+  monitor:
+    runs-on: ubuntu-latest
+    env:
+      SERVERCHAN_SEND_KEY: ${{ secrets.SERVERCHAN_SEND_KEY }}
+      SERVERCHAN_KEY: ${{ secrets.SERVERCHAN_KEY }}
+      PUSHPLUS_TOKEN: ${{ secrets.PUSHPLUS_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      - name: Restore SQLite price history & alert state cache
+        uses: actions/cache@v4
+        with:
+          path: data
+          key: flight-prices-db-${{ github.run_id }}
+          restore-keys: |
+            flight-prices-db-
+
+      - name: Install dependencies
+        run: |
+          pip install -r requirements.txt
+          python -m playwright install chromium --with-deps
+
+      - name: Build temporary config if requested
+        if: ${{ github.event.inputs.use_custom_inputs == 'true' }}
+        run: |
+          python scripts/build_config.py \
+            --from-code "${{ github.event.inputs.from_code }}" \
+            --from-name "${{ github.event.inputs.from_name }}" \
+            --to-code "${{ github.event.inputs.to_code }}" \
+            --to-name "${{ github.event.inputs.to_name }}" \
+            --dates "${{ github.event.inputs.depart_dates }}" \
+            --return-dates "${{ github.event.inputs.return_dates }}" \
+            --platforms "${{ github.event.inputs.platforms }}" \
+            --threshold "${{ github.event.inputs.threshold }}" \
+            --serverchan-key "${{ secrets.SERVERCHAN_SEND_KEY || secrets.SERVERCHAN_KEY }}" \
+            --output config.yaml
+
+      - name: Run price monitor (one round)
+        run: python main.py --once
+        timeout-minutes: 15
+
+      - name: Export latest results to JSON & HTML report
+        run: |
+          mkdir -p docs/data
+          python scripts/export_results.py \
+            --db data/prices.db \
+            --out docs/data/latest.json
+          python scripts/render_report.py \
+            --results-file docs/data/latest.json \
+            --out-dir docs/data
+
+      - name: Commit data & report
+        run: |
+          git config user.name  "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add docs/data/
+          git diff --staged --quiet || git commit -m "chore: update price data $(date -u '+%Y-%m-%d %H:%M UTC')"
+          git push
