@@ -79,11 +79,10 @@ routes:
       - "2027-03-31"
     alert_threshold: 1050
 
-# 国际航线推荐使用 gflights（免验证码极速查全网廉航含税价）+ ctrip_intl（携程国际补贴比价）
-# 若后续监控国内航线（如 CGO->SYX），可改为 [fliggy, qunar, ctrip, tongcheng, tuniu]
+# 海外 GitHub Actions 节点默认用 gflights 极速查全网廉航/传统航司含税价（整轮仅需约 30 秒，不卡滑块）
+# 如在本地国内网络运行，可自行加上 ctrip_intl；监控纯国内航线可改为 [fliggy, qunar, ctrip, tongcheng, tuniu]
 platforms:
   - gflights
-  - ctrip_intl
 
 schedule:
   interval_minutes: 90

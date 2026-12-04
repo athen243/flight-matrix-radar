@@ -1,11 +1,11 @@
-.venv/
-__pycache__/
+/.venv/
+/__pycache__/
 *.pyc
 *.pyo
-data/
-logs/
-debug/
-user_data/
+/data/
+/logs/
+/debug/
+/user_data/
 *.db
 nohup.out
 .DS_Store
