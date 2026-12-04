@@ -76,7 +76,9 @@ jobs:
       - name: Install dependencies
         run: |
           pip install -r requirements.txt
-          python -m playwright install chromium --with-deps
+          if grep -Eq "ctrip|qunar|tongcheng" config.yaml || echo "${{ github.event.inputs.platforms }}" | grep -Eq "ctrip|qunar|tongcheng"; then
+            python -m playwright install chromium --with-deps
+          fi
 
       - name: Build temporary config if requested
         if: ${{ github.event.inputs.use_custom_inputs == 'true' }}
@@ -111,6 +113,6 @@ jobs:
         run: |
           git config user.name  "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add docs/data/
+          git add -f docs/data/
           git diff --staged --quiet || git commit -m "chore: update price data $(date -u '+%Y-%m-%d %H:%M UTC')"
           git push
