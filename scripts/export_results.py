@@ -80,27 +80,41 @@ def main():
     if cfg_origins and cfg_dests:
         valid_pairs = {(o, d) for o in cfg_origins for d in cfg_dests if o != d}
 
-    latest_by_triple: dict[tuple, dict] = {}
+    # 按 (平台, 出发地, 目的地, 日期) 先保留最新一条，再跨平台（携程日历 vs Google机票）取最低含税价
+    CTRIP_CITY_MAP = {"TFU": "ctu", "PVG": "sha", "XIY": "sia", "PEK": "bjs", "PKX": "bjs", "DMK": "bkk"}
+    latest_by_plat_triple: dict[tuple, dict] = {}
     for r in rows:
-        fc, tc, d = r[1], r[2], r[3]
+        plat, fc, tc, d = r[0], r[1], r[2], r[3]
+        fno = r[6] or ""
+        if "中转3次" in fno or "中转4次" in fno:
+            # 过滤旧缓存中绕飞3次以上的异常废票（如 ¥10639）
+            continue
         if valid_pairs and (fc, tc) not in valid_pairs:
             continue
         ap_actual = (r[10] or tc).upper()
-        latest_by_triple[(fc, tc, d)] = {
-            "platform": r[0],
+        latest_by_plat_triple[(plat, fc, tc, d)] = {
+            "platform": plat,
             "from": fc,
             "from_name": city_names.get(fc, fc),
             "to": tc,
             "to_name": city_names.get(tc, tc),
             "to_airport": ap_actual,
+            "ctrip_from": CTRIP_CITY_MAP.get(fc, fc.lower()),
+            "ctrip_to": CTRIP_CITY_MAP.get(ap_actual, ap_actual.lower()),
             "date": d,
             "price": float(r[4]),
             "airline": r[5] or "",
-            "flight_no": r[6] or "",
+            "flight_no": fno,
             "depart_time": r[7] or "",
             "arrive_time": r[8] or "",
             "fetched_at": r[9],
         }
+
+    latest_by_triple: dict[tuple, dict] = {}
+    for (_, fc, tc, d), rec in latest_by_plat_triple.items():
+        cur = latest_by_triple.get((fc, tc, d))
+        if cur is None or rec["price"] < cur["price"]:
+            latest_by_triple[(fc, tc, d)] = rec
 
     records = list(latest_by_triple.values())
     if not records:
@@ -125,6 +139,8 @@ def main():
         th = thresholds.get(d, 0)
         deal_count = sum(1 for x in lst_sorted if th > 0 and x["price"] <= th)
         ap = best["to_airport"]
+        c_from = best.get("ctrip_from", o.lower())
+        c_to = best.get("ctrip_to", ap.lower())
         matrix_grid.setdefault(o, {})[d] = {
             "min_price": best["price"],
             "best_date": best["date"],
@@ -136,7 +152,7 @@ def main():
             "scanned_days": len(lst_sorted),
             "deal_days": deal_count,
             "below_threshold": bool(th > 0 and best["price"] <= th),
-            "ctrip_url": f"https://flights.ctrip.com/online/list/oneway-{o.lower()}-{ap.lower()}?depdate={best['date']}&cabin=y_s&adult=1",
+            "ctrip_url": f"https://flights.ctrip.com/online/list/oneway-{c_from}-{c_to}?depdate={best['date']}&cabin=y_s&adult=1",
             "gflights_url": f"https://www.google.com/travel/flights?q=Flights+from+{o}+to+{ap}+on+{best['date']}&curr=CNY&hl=zh-CN",
         }
 
@@ -150,6 +166,8 @@ def main():
         if dlst:
             win = dlst[0]
             ap = win["to_airport"]
+            w_from = win.get("ctrip_from", win["from"].lower())
+            w_to = win.get("ctrip_to", ap.lower())
             leaderboard.append({
                 "to": d,
                 "to_name": city_names.get(d, d),
@@ -163,7 +181,7 @@ def main():
                 "depart_time": win["depart_time"],
                 "arrive_time": win["arrive_time"],
                 "below_threshold": bool(th > 0 and win["price"] <= th),
-                "ctrip_url": f"https://flights.ctrip.com/online/list/oneway-{win['from'].lower()}-{ap.lower()}?depdate={win['date']}&cabin=y_s&adult=1",
+                "ctrip_url": f"https://flights.ctrip.com/online/list/oneway-{w_from}-{w_to}?depdate={win['date']}&cabin=y_s&adult=1",
                 "gflights_url": f"https://www.google.com/travel/flights?q=Flights+from+{win['from']}+to+{ap}+on+{win['date']}&curr=CNY&hl=zh-CN",
             })
         else:
@@ -177,10 +195,12 @@ def main():
         top_rows = []
         for x in dlst[:45]:
             ap = x["to_airport"]
+            x_from = x.get("ctrip_from", x["from"].lower())
+            x_to = x.get("ctrip_to", ap.lower())
             top_rows.append({
                 **x,
                 "below_threshold": bool(th > 0 and x["price"] <= th),
-                "ctrip_url": f"https://flights.ctrip.com/online/list/oneway-{x['from'].lower()}-{ap.lower()}?depdate={x['date']}&cabin=y_s&adult=1",
+                "ctrip_url": f"https://flights.ctrip.com/online/list/oneway-{x_from}-{x_to}?depdate={x['date']}&cabin=y_s&adult=1",
                 "gflights_url": f"https://www.google.com/travel/flights?q=Flights+from+{x['from']}+to+{ap}+on+{x['date']}&curr=CNY&hl=zh-CN",
             })
         details_by_dest[d] = top_rows
