@@ -86,9 +86,12 @@ class Alerter:
         for idx, (route, best_p, all_hits, last, _) in enumerate(triggered_items, 1):
             diff_tag = f"（较上次再降 ¥{last - best_p.price:.0f}）" if (last and best_p.price < last) else ""
             ap_code = (best_p.extra or route.to_code).upper()
+            c_map = {"TFU": "ctu", "PVG": "sha", "XIY": "sia", "PEK": "bjs", "PKX": "bjs", "DMK": "bkk"}
+            c_from = c_map.get(route.from_code.upper(), route.from_code.lower())
+            c_to = c_map.get(ap_code, ap_code.lower())
             gf_url = self._build_view_url(route, best_p.depart_date, best_p.platform, ap_code)
             ctrip_url = (
-                f"https://flights.ctrip.com/online/list/oneway-{route.from_code.lower()}-{ap_code.lower()}"
+                f"https://flights.ctrip.com/online/list/oneway-{c_from}-{c_to}"
                 f"?depdate={best_p.depart_date}&cabin=y_s&adult=1"
             )
             others = [
@@ -143,7 +146,8 @@ class Alerter:
                             "SELECT platform, from_city, to_city, depart_date, price, airline, "
                             "flight_no, depart_time, arrive_time, fetched_at, COALESCE(extra,'') "
                             "FROM flight_prices WHERE UPPER(from_city)=? AND UPPER(to_city)=? "
-                            "AND depart_date >= date('now') ORDER BY price ASC LIMIT 1",
+                            "AND depart_date >= date('now') AND COALESCE(flight_no,'') NOT LIKE '%中转3次%' "
+                            "ORDER BY price ASC LIMIT 1",
                             (rt.from_code.upper(), rt.to_code.upper()),
                         ).fetchone()
                         if row:
