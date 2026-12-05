@@ -1,149 +1,382 @@
 {
   "ok": true,
   "data": {
-    "query": {
-      "from": {
-        "code": "CAN",
-        "name": "CAN"
-      },
-      "to": {
-        "code": "DPS",
-        "name": "DPS"
-      },
-      "depart_dates": [
-        "2027-03-04"
-      ],
-      "return_dates": [
-        "2027-03-24",
-        "2027-03-31"
-      ],
-      "platforms": [
-        "gflights"
-      ],
-      "threshold": 0,
-      "query_time": "2026-12-04 21:16:37"
+    "meta": {
+      "query_time": "2026-12-05 06:52:40",
+      "date_min": "2026-12-10",
+      "date_max": "2027-03-04",
+      "unique_dates_count": 7,
+      "total_records": 8,
+      "rolling_days": 90
     },
-    "results": [
+    "origins": [
       {
-        "platform": "gflights",
-        "from": "CAN",
+        "code": "CGO",
+        "name": "郑州"
+      },
+      {
+        "code": "WUH",
+        "name": "武汉"
+      },
+      {
+        "code": "TFU",
+        "name": "成都"
+      },
+      {
+        "code": "XIY",
+        "name": "西安"
+      },
+      {
+        "code": "PVG",
+        "name": "上海"
+      },
+      {
+        "code": "CAN",
+        "name": "广州"
+      },
+      {
+        "code": "KMG",
+        "name": "昆明"
+      }
+    ],
+    "destinations": [
+      {
+        "code": "KTI",
+        "name": "金边",
+        "threshold": 650.0
+      },
+      {
+        "code": "BKK",
+        "name": "曼谷",
+        "threshold": 550.0
+      },
+      {
+        "code": "KUL",
+        "name": "吉隆坡",
+        "threshold": 550.0
+      },
+      {
+        "code": "DPS",
+        "name": "巴厘岛",
+        "threshold": 900.0
+      },
+      {
+        "code": "CMB",
+        "name": "科伦坡",
+        "threshold": 1100.0
+      },
+      {
+        "code": "CAI",
+        "name": "开罗",
+        "threshold": 1800.0
+      }
+    ],
+    "leaderboard": [
+      {
+        "to": "KTI",
+        "to_name": "金边",
+        "threshold": 650.0,
+        "min_price": null
+      },
+      {
+        "to": "BKK",
+        "to_name": "曼谷",
+        "threshold": 550.0,
+        "min_price": 759.0,
+        "best_from": "XIY",
+        "best_from_name": "西安",
+        "best_date": "2027-01-07",
+        "airline": "深航",
+        "flight_no": "BKK 中转1次",
+        "depart_time": "18:10",
+        "arrive_time": "01:20",
+        "below_threshold": false,
+        "ctrip_url": "https://flights.ctrip.com/online/list/oneway-xiy-bkk?depdate=2027-01-07&cabin=y_s&adult=1",
+        "gflights_url": "https://www.google.com/travel/flights?q=Flights+from+XIY+to+BKK+on+2027-01-07&curr=CNY&hl=zh-CN"
+      },
+      {
+        "to": "KUL",
+        "to_name": "吉隆坡",
+        "threshold": 550.0,
+        "min_price": 895.0,
+        "best_from": "CAN",
+        "best_from_name": "广州",
+        "best_date": "2026-12-10",
+        "airline": "亚航",
+        "flight_no": "直飞",
+        "depart_time": "01:35",
+        "arrive_time": "05:45",
+        "below_threshold": false,
+        "ctrip_url": "https://flights.ctrip.com/online/list/oneway-can-kul?depdate=2026-12-10&cabin=y_s&adult=1",
+        "gflights_url": "https://www.google.com/travel/flights?q=Flights+from+CAN+to+KUL+on+2026-12-10&curr=CNY&hl=zh-CN"
+      },
+      {
         "to": "DPS",
-        "date": "2027-03-04",
-        "price": 974.0,
+        "to_name": "巴厘岛",
+        "threshold": 900.0,
+        "min_price": 974.0,
+        "best_from": "CAN",
+        "best_from_name": "广州",
+        "best_date": "2027-03-03",
         "airline": "酷航",
         "flight_no": "中转1次",
         "depart_time": "10:45",
         "arrive_time": "19:00",
-        "fetched_at": "2026-12-04 21:16:27"
+        "below_threshold": false,
+        "ctrip_url": "https://flights.ctrip.com/online/list/oneway-can-dps?depdate=2027-03-03&cabin=y_s&adult=1",
+        "gflights_url": "https://www.google.com/travel/flights?q=Flights+from+CAN+to+DPS+on+2027-03-03&curr=CNY&hl=zh-CN"
       },
       {
-        "platform": "gflights",
-        "from": "DPS",
-        "to": "CAN",
-        "date": "2027-03-24",
-        "price": 1488.0,
-        "airline": "越捷",
-        "flight_no": "中转1次",
-        "depart_time": "14:00",
-        "arrive_time": "01:30",
-        "fetched_at": "2026-12-04 21:16:31"
+        "to": "CMB",
+        "to_name": "科伦坡",
+        "threshold": 1100.0,
+        "min_price": null
       },
       {
-        "platform": "gflights",
-        "from": "DPS",
-        "to": "CAN",
-        "date": "2027-03-31",
-        "price": 1091.0,
-        "airline": "酷航",
-        "flight_no": "中转1次",
-        "depart_time": "01:05",
-        "arrive_time": "09:25",
-        "fetched_at": "2026-12-04 21:16:37"
+        "to": "CAI",
+        "to_name": "开罗",
+        "threshold": 1800.0,
+        "min_price": null
       }
     ],
-    "summary": [
-      {
-        "from": "CAN",
-        "to": "DPS",
-        "date": "2027-03-04",
-        "per_platform": {
-          "gflights": 974.0
+    "matrix_grid": {
+      "CGO": {},
+      "WUH": {},
+      "TFU": {},
+      "XIY": {
+        "BKK": {
+          "min_price": 759.0,
+          "best_date": "2027-01-07",
+          "airline": "深航",
+          "flight_no": "BKK 中转1次",
+          "depart_time": "18:10",
+          "arrive_time": "01:20",
+          "to_airport": "BKK",
+          "scanned_days": 1,
+          "deal_days": 0,
+          "below_threshold": false,
+          "ctrip_url": "https://flights.ctrip.com/online/list/oneway-xiy-bkk?depdate=2027-01-07&cabin=y_s&adult=1",
+          "gflights_url": "https://www.google.com/travel/flights?q=Flights+from+XIY+to+BKK+on+2027-01-07&curr=CNY&hl=zh-CN"
+        }
+      },
+      "PVG": {
+        "DPS": {
+          "min_price": 1105.0,
+          "best_date": "2026-12-10",
+          "airline": "越捷",
+          "flight_no": "中转1次",
+          "depart_time": "02:20",
+          "arrive_time": "16:25",
+          "to_airport": "DPS",
+          "scanned_days": 1,
+          "deal_days": 0,
+          "below_threshold": false,
+          "ctrip_url": "https://flights.ctrip.com/online/list/oneway-pvg-dps?depdate=2026-12-10&cabin=y_s&adult=1",
+          "gflights_url": "https://www.google.com/travel/flights?q=Flights+from+PVG+to+DPS+on+2026-12-10&curr=CNY&hl=zh-CN"
+        }
+      },
+      "CAN": {
+        "DPS": {
+          "min_price": 974.0,
+          "best_date": "2027-03-03",
+          "airline": "酷航",
+          "flight_no": "中转1次",
+          "depart_time": "10:45",
+          "arrive_time": "19:00",
+          "to_airport": "DPS",
+          "scanned_days": 2,
+          "deal_days": 0,
+          "below_threshold": false,
+          "ctrip_url": "https://flights.ctrip.com/online/list/oneway-can-dps?depdate=2027-03-03&cabin=y_s&adult=1",
+          "gflights_url": "https://www.google.com/travel/flights?q=Flights+from+CAN+to+DPS+on+2027-03-03&curr=CNY&hl=zh-CN"
         },
-        "min_price": 974.0,
-        "best_platform": "gflights",
-        "best_flight": "酷航中转1次",
-        "best_depart_time": "10:45",
-        "best_arrive_time": "19:00"
+        "KUL": {
+          "min_price": 895.0,
+          "best_date": "2026-12-10",
+          "airline": "亚航",
+          "flight_no": "直飞",
+          "depart_time": "01:35",
+          "arrive_time": "05:45",
+          "to_airport": "KUL",
+          "scanned_days": 1,
+          "deal_days": 0,
+          "below_threshold": false,
+          "ctrip_url": "https://flights.ctrip.com/online/list/oneway-can-kul?depdate=2026-12-10&cabin=y_s&adult=1",
+          "gflights_url": "https://www.google.com/travel/flights?q=Flights+from+CAN+to+KUL+on+2026-12-10&curr=CNY&hl=zh-CN"
+        }
       },
-      {
-        "from": "DPS",
-        "to": "CAN",
-        "date": "2027-03-24",
-        "per_platform": {
-          "gflights": 1488.0
-        },
-        "min_price": 1488.0,
-        "best_platform": "gflights",
-        "best_flight": "越捷中转1次",
-        "best_depart_time": "14:00",
-        "best_arrive_time": "01:30"
-      },
-      {
-        "from": "DPS",
-        "to": "CAN",
-        "date": "2027-03-31",
-        "per_platform": {
-          "gflights": 1091.0
-        },
-        "min_price": 1091.0,
-        "best_platform": "gflights",
-        "best_flight": "酷航中转1次",
-        "best_depart_time": "01:05",
-        "best_arrive_time": "09:25"
-      }
-    ],
-    "trend": {
-      "CAN→DPS 2027-03-03": {
-        "gflights": [
-          {
-            "t": "2026-12-04 13:13:00",
-            "v": 974.0
-          },
-          {
-            "t": "2026-12-04 13:24:36",
-            "v": 974.0
-          }
-        ]
-      },
-      "DPS→CAN 2027-03-24": {
-        "gflights": [
-          {
-            "t": "2026-12-04 13:13:08",
-            "v": 1483.0
-          },
-          {
-            "t": "2026-12-04 21:16:31",
-            "v": 1488.0
-          }
-        ]
-      },
-      "CAN→DPS 2027-03-04": {
-        "gflights": [
-          {
-            "t": "2026-12-04 21:16:27",
-            "v": 974.0
-          }
-        ]
-      },
-      "DPS→CAN 2027-03-31": {
-        "gflights": [
-          {
-            "t": "2026-12-04 21:16:37",
-            "v": 1091.0
-          }
-        ]
+      "KMG": {
+        "BKK": {
+          "min_price": 759.0,
+          "best_date": "2027-02-16",
+          "airline": "南航",
+          "flight_no": "BKK 中转1次",
+          "depart_time": "07:00",
+          "arrive_time": "12:55",
+          "to_airport": "BKK",
+          "scanned_days": 3,
+          "deal_days": 0,
+          "below_threshold": false,
+          "ctrip_url": "https://flights.ctrip.com/online/list/oneway-kmg-bkk?depdate=2027-02-16&cabin=y_s&adult=1",
+          "gflights_url": "https://www.google.com/travel/flights?q=Flights+from+KMG+to+BKK+on+2027-02-16&curr=CNY&hl=zh-CN"
+        }
       }
     },
-    "generated_at": "2026-12-04T21:16:52.613138Z"
+    "details_by_dest": {
+      "KTI": [],
+      "BKK": [
+        {
+          "platform": "gflights",
+          "from": "XIY",
+          "from_name": "西安",
+          "to": "BKK",
+          "to_name": "曼谷",
+          "to_airport": "BKK",
+          "date": "2027-01-07",
+          "price": 759.0,
+          "airline": "深航",
+          "flight_no": "BKK 中转1次",
+          "depart_time": "18:10",
+          "arrive_time": "01:20",
+          "fetched_at": "2026-12-05 06:52:02",
+          "below_threshold": false,
+          "ctrip_url": "https://flights.ctrip.com/online/list/oneway-xiy-bkk?depdate=2027-01-07&cabin=y_s&adult=1",
+          "gflights_url": "https://www.google.com/travel/flights?q=Flights+from+XIY+to+BKK+on+2027-01-07&curr=CNY&hl=zh-CN"
+        },
+        {
+          "platform": "gflights",
+          "from": "KMG",
+          "from_name": "昆明",
+          "to": "BKK",
+          "to_name": "曼谷",
+          "to_airport": "BKK",
+          "date": "2027-02-16",
+          "price": 759.0,
+          "airline": "南航",
+          "flight_no": "BKK 中转1次",
+          "depart_time": "07:00",
+          "arrive_time": "12:55",
+          "fetched_at": "2026-12-05 06:52:38",
+          "below_threshold": false,
+          "ctrip_url": "https://flights.ctrip.com/online/list/oneway-kmg-bkk?depdate=2027-02-16&cabin=y_s&adult=1",
+          "gflights_url": "https://www.google.com/travel/flights?q=Flights+from+KMG+to+BKK+on+2027-02-16&curr=CNY&hl=zh-CN"
+        },
+        {
+          "platform": "gflights",
+          "from": "KMG",
+          "from_name": "昆明",
+          "to": "BKK",
+          "to_name": "曼谷",
+          "to_airport": "BKK",
+          "date": "2027-02-24",
+          "price": 759.0,
+          "airline": "南航",
+          "flight_no": "BKK 中转1次",
+          "depart_time": "10:50",
+          "arrive_time": "18:15",
+          "fetched_at": "2026-12-05 06:52:40",
+          "below_threshold": false,
+          "ctrip_url": "https://flights.ctrip.com/online/list/oneway-kmg-bkk?depdate=2027-02-24&cabin=y_s&adult=1",
+          "gflights_url": "https://www.google.com/travel/flights?q=Flights+from+KMG+to+BKK+on+2027-02-24&curr=CNY&hl=zh-CN"
+        },
+        {
+          "platform": "gflights",
+          "from": "KMG",
+          "from_name": "昆明",
+          "to": "BKK",
+          "to_name": "曼谷",
+          "to_airport": "DMK",
+          "date": "2027-02-04",
+          "price": 1123.0,
+          "airline": "泰国亚航",
+          "flight_no": "DMK 直飞",
+          "depart_time": "13:30",
+          "arrive_time": "14:55",
+          "fetched_at": "2026-12-05 06:52:35",
+          "below_threshold": false,
+          "ctrip_url": "https://flights.ctrip.com/online/list/oneway-kmg-dmk?depdate=2027-02-04&cabin=y_s&adult=1",
+          "gflights_url": "https://www.google.com/travel/flights?q=Flights+from+KMG+to+DMK+on+2027-02-04&curr=CNY&hl=zh-CN"
+        }
+      ],
+      "KUL": [
+        {
+          "platform": "gflights",
+          "from": "CAN",
+          "from_name": "广州",
+          "to": "KUL",
+          "to_name": "吉隆坡",
+          "to_airport": "KUL",
+          "date": "2026-12-10",
+          "price": 895.0,
+          "airline": "亚航",
+          "flight_no": "直飞",
+          "depart_time": "01:35",
+          "arrive_time": "05:45",
+          "fetched_at": "2026-12-05 06:52:06",
+          "below_threshold": false,
+          "ctrip_url": "https://flights.ctrip.com/online/list/oneway-can-kul?depdate=2026-12-10&cabin=y_s&adult=1",
+          "gflights_url": "https://www.google.com/travel/flights?q=Flights+from+CAN+to+KUL+on+2026-12-10&curr=CNY&hl=zh-CN"
+        }
+      ],
+      "DPS": [
+        {
+          "platform": "gflights",
+          "from": "CAN",
+          "from_name": "广州",
+          "to": "DPS",
+          "to_name": "巴厘岛",
+          "to_airport": "DPS",
+          "date": "2027-03-03",
+          "price": 974.0,
+          "airline": "酷航",
+          "flight_no": "中转1次",
+          "depart_time": "10:45",
+          "arrive_time": "19:00",
+          "fetched_at": "2026-12-04 13:24:36",
+          "below_threshold": false,
+          "ctrip_url": "https://flights.ctrip.com/online/list/oneway-can-dps?depdate=2027-03-03&cabin=y_s&adult=1",
+          "gflights_url": "https://www.google.com/travel/flights?q=Flights+from+CAN+to+DPS+on+2027-03-03&curr=CNY&hl=zh-CN"
+        },
+        {
+          "platform": "gflights",
+          "from": "CAN",
+          "from_name": "广州",
+          "to": "DPS",
+          "to_name": "巴厘岛",
+          "to_airport": "DPS",
+          "date": "2027-03-04",
+          "price": 974.0,
+          "airline": "酷航",
+          "flight_no": "中转1次",
+          "depart_time": "10:45",
+          "arrive_time": "19:00",
+          "fetched_at": "2026-12-04 21:16:27",
+          "below_threshold": false,
+          "ctrip_url": "https://flights.ctrip.com/online/list/oneway-can-dps?depdate=2027-03-04&cabin=y_s&adult=1",
+          "gflights_url": "https://www.google.com/travel/flights?q=Flights+from+CAN+to+DPS+on+2027-03-04&curr=CNY&hl=zh-CN"
+        },
+        {
+          "platform": "gflights",
+          "from": "PVG",
+          "from_name": "上海",
+          "to": "DPS",
+          "to_name": "巴厘岛",
+          "to_airport": "DPS",
+          "date": "2026-12-10",
+          "price": 1105.0,
+          "airline": "越捷",
+          "flight_no": "中转1次",
+          "depart_time": "02:20",
+          "arrive_time": "16:25",
+          "fetched_at": "2026-12-05 06:52:05",
+          "below_threshold": false,
+          "ctrip_url": "https://flights.ctrip.com/online/list/oneway-pvg-dps?depdate=2026-12-10&cabin=y_s&adult=1",
+          "gflights_url": "https://www.google.com/travel/flights?q=Flights+from+PVG+to+DPS+on+2026-12-10&curr=CNY&hl=zh-CN"
+        }
+      ],
+      "CMB": [],
+      "CAI": []
+    },
+    "generated_at": "2026-12-05T06:52:43.243926+00:00"
   }
 }

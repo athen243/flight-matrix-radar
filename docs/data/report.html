@@ -1,127 +1,176 @@
 <!DOCTYPE html>
-<html lang="zh">
+<html lang="zh-CN">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>机票比价 · CAN⇄DPS</title>
+<title>90天单程特价机票雷达 · 7出发地 × 6目的地</title>
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
-:root{--bg:#f0f2f7;--card:#fff;--border:#e8eaef;--text:#1a1d29;--sub:#6b7280;
-  --accent:#2563eb;--red:#dc2626;--orange:#d97706;--radius:16px;--shadow:0 2px 12px rgba(0,0,0,.07)}
-body{font-family:-apple-system,"PingFang SC","Helvetica Neue",sans-serif;background:var(--bg);color:var(--text)}
-.page{max-width:980px;margin:0 auto;padding:28px 16px 60px}
-.hero{background:linear-gradient(135deg,#1e3a8a 0%,#2563eb 60%,#60a5fa 100%);
-  border-radius:var(--radius);padding:32px 36px;margin-bottom:20px;position:relative;overflow:hidden}
-.hero::after{content:'✈';position:absolute;right:28px;top:50%;transform:translateY(-50%);
-  font-size:72px;opacity:.12;pointer-events:none}
-.hero h1{color:#fff;font-size:22px;font-weight:700;margin-bottom:6px}
-.hero .sub{color:rgba(255,255,255,.75);font-size:13px}
-.card{background:var(--card);border-radius:var(--radius);padding:22px 24px;
-  margin-bottom:18px;box-shadow:var(--shadow)}
-.card-title{font-size:14px;font-weight:600;color:var(--sub);text-transform:uppercase;
-  letter-spacing:.05em;margin-bottom:16px;display:flex;align-items:center;gap:8px}
-.card-title::before{content:'';display:inline-block;width:3px;height:15px;
-  background:var(--accent);border-radius:2px}
-.table-wrap{overflow-x:auto;border-radius:8px}
-table{width:100%;border-collapse:collapse;font-size:14px;min-width:520px}
-th{padding:10px 8px;text-align:center;background:#f8f9fc;color:var(--sub);
-  font-weight:500;font-size:12px;border-bottom:2px solid var(--border)}
-th:first-child{text-align:left}
-td{padding:12px 8px;text-align:center;border-bottom:1px solid #f3f4f8;vertical-align:middle}
-td:first-child{text-align:left}
+:root{
+  --bg:#f3f5fa;--card:#ffffff;--border:#e5e7eb;--text:#111827;--sub:#6b7280;
+  --accent:#2563eb;--red:#dc2626;--green:#059669;--green-bg:#ecfdf5;
+  --win-bg:#fef2f2;--radius:16px;--shadow:0 4px 16px rgba(15,23,42,.06)
+}
+body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--text);line-height:1.5}
+.page{max-width:1180px;margin:0 auto;padding:24px 16px 64px}
+.hero{background:linear-gradient(135deg,#0f172a 0%,#1e40af 55%,#3b82f6 100%);
+  border-radius:var(--radius);padding:28px 32px;margin-bottom:22px;color:#fff;position:relative;overflow:hidden}
+.hero::after{content:'✈️';position:absolute;right:26px;top:50%;transform:translateY(-50%);font-size:68px;opacity:.14;pointer-events:none}
+.hero h1{font-size:22px;font-weight:800;margin-bottom:6px;letter-spacing:.01em}
+.hero .sub{color:rgba(255,255,255,.82);font-size:13px;display:flex;flex-wrap:wrap;gap:14px}
+.pill{background:rgba(255,255,255,.16);padding:2px 10px;border-radius:99px;font-size:12px}
+
+.sec-title{font-size:15px;font-weight:700;color:#1e293b;margin-bottom:14px;display:flex;align-items:center;gap:8px}
+.sec-title::before{content:'';width:4px;height:16px;background:var(--accent);border-radius:2px;display:inline-block}
+
+.lb-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px;margin-bottom:22px}
+.lb-card{background:var(--card);border-radius:14px;padding:16px;box-shadow:var(--shadow);border:1.5px solid transparent;display:flex;flex-direction:column;justify-content:space-between;transition:transform .15s}
+.lb-card:hover{transform:translateY(-2px)}
+.lb-card.deal{border-color:#34d399;background:linear-gradient(180deg,#ffffff 0%,#f0fdf4 100%)}
+.lb-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.lb-dest{font-size:16px;font-weight:800}
+.lb-code{font-size:11px;color:var(--sub);font-weight:600;background:#f1f5f9;padding:1px 6px;border-radius:4px}
+.lb-price{font-size:26px;font-weight:900;color:var(--red);margin:4px 0}
+.lb-meta{font-size:12px;color:var(--sub);margin-bottom:10px}
+.lb-badge{display:inline-block;font-size:11px;font-weight:700;color:var(--green);background:var(--green-bg);padding:1px 7px;border-radius:5px;margin-bottom:6px}
+.lb-links{display:flex;gap:6px;margin-top:auto}
+.btn-xs{flex:1;text-align:center;text-decoration:none;font-size:11px;font-weight:600;padding:5px 6px;border-radius:6px;transition:opacity .15s}
+.btn-xs:hover{opacity:.85}
+.btn-ctrip{background:#eff6ff;color:#1d4ed8}
+.btn-gf{background:#f1f5f9;color:#334155}
+
+.card{background:var(--card);border-radius:var(--radius);padding:22px;margin-bottom:20px;box-shadow:var(--shadow)}
+.hint{font-size:12px;color:var(--sub);margin-bottom:12px}
+.table-wrap{overflow-x:auto;border-radius:10px;border:1px solid var(--border)}
+table{width:100%;border-collapse:collapse;font-size:13px;min-width:740px}
+th{padding:11px 10px;background:#f8fafc;color:#475569;font-weight:700;border-bottom:2px solid var(--border);text-align:center}
+th.row-hd{text-align:left;position:sticky;left:0;background:#f8fafc;z-index:2}
+td{padding:10px 8px;border-bottom:1px solid #f1f5f9;text-align:center;vertical-align:middle}
+td.row-hd{text-align:left;font-weight:700;background:#fff;position:sticky;left:0;z-index:1;border-right:1px solid #f1f5f9;white-space:nowrap}
 tr:last-child td{border-bottom:none}
-.na{color:#ccc}.best{color:var(--red);font-weight:800;font-size:16px}
-.tag-d{display:inline-block;padding:2px 7px;border-radius:5px;font-size:11px;
-  font-weight:600;background:#dbeafe;color:#1d4ed8}
-.tag-r{display:inline-block;padding:2px 7px;border-radius:5px;font-size:11px;
-  font-weight:600;background:#d1fae5;color:#065f46}
-.badge{display:inline-block;padding:2px 7px;border-radius:4px;font-size:10px;font-weight:600;color:#fff;margin-top:3px}
-.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px;vertical-align:middle}
-.time{font-size:12px;color:var(--sub);line-height:1.6}
-.total{background:linear-gradient(90deg,#fff7ed,#fef3c7);border:1.5px solid #fde68a;
-  border-radius:10px;padding:14px 18px;margin-top:14px;display:flex;align-items:center;flex-wrap:wrap;gap:12px}
-.total-lbl{font-size:13px;color:var(--orange)}
-.total-p{font-size:26px;font-weight:800;color:var(--red)}
-.total-sub{font-size:12px;color:var(--sub)}
-.trend-tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
-.ttab{padding:6px 13px;border-radius:7px;font-size:13px;font-weight:500;cursor:pointer;
-  border:1.5px solid var(--border);background:#f8f9fc;color:var(--sub);transition:all .15s}
-.ttab.active{background:var(--accent);color:#fff;border-color:var(--accent)}
-.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--sub);margin-bottom:10px}
-.legend-item{display:flex;align-items:center;gap:5px}
-.lline{width:20px;height:3px;border-radius:2px;display:inline-block}
-canvas{width:100%;border-radius:8px;background:#fafbff;display:block}
-.nodata{text-align:center;padding:40px;color:var(--sub);font-size:13px}
-.footer{text-align:center;color:#b0b7c3;font-size:12px;padding:20px 0 0}
+
+.mcell{display:block;text-decoration:none;color:inherit;padding:6px 4px;border-radius:8px;transition:background .15s}
+.mcell:hover{background:#eff6ff}
+.mcell.deal{background:var(--green-bg)}
+.mcell.win{background:var(--win-bg);outline:1.5px solid #fca5a5}
+.mp{font-size:16px;font-weight:800;color:#1e293b}
+.mcell.deal .mp{color:var(--green)}
+.mcell.win .mp{color:var(--red);font-size:17px}
+.md{font-size:11px;color:var(--sub);margin-top:2px}
+.wtag{display:inline-block;font-size:10px;font-weight:700;background:#dc2626;color:#fff;padding:0 5px;border-radius:4px;margin-left:3px;vertical-align:text-top}
+.dtag{display:inline-block;font-size:10px;font-weight:700;background:#059669;color:#fff;padding:0 5px;border-radius:4px;margin-left:3px;vertical-align:text-top}
+.na{color:#cbd5e1;font-size:13px}
+
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.tab{padding:7px 14px;border-radius:8px;border:1.5px solid var(--border);background:#f8fafc;color:#475569;font-size:13px;font-weight:600;cursor:pointer}
+.tab.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+.footer{text-align:center;color:#94a3b8;font-size:12px;margin-top:24px}
 </style>
 </head>
 <body>
 <div class="page">
   <div class="hero">
-    <h1>✈️ CAN（CAN）⇄ DPS（DPS）</h1>
-    <div class="sub">机票多平台价格监控 · 2026-12-04 21:16:37 · 数据仅供参考</div>
+    <h1>🌏 单程特价机票全景矩阵雷达（7 出发地 × 6 目的地）</h1>
+    <div class="sub">
+      <span class="pill">动态滚动未来 90 天：2026-12-10 ~ 2027-03-04</span>
+      <span class="pill">已覆盖 7 个出发日期 · 共 8 条底价记录</span>
+      <span>最近更新：2026-12-05 06:52:40</span>
+    </div>
   </div>
+
+  <div class="sec-title">🏆 各目的地 · 未来 90 天全场最低单程含税价（按价格从低到高）</div>
+  <div class="lb-grid">
+    <div class='lb-card'><div><div class='lb-top'><span class='lb-dest'>曼谷</span><span class='lb-code'>BKK</span></div><div class='lb-price'>¥759</div><div class='lb-meta' style='margin-bottom:4px'>目标阈值: ¥550</div><div class='lb-meta'><b>西安</b>出发 · 2027-01-07<br>深航 BKK 中转1次</div></div><div class='lb-links'><a class='btn-xs btn-ctrip' href='https://flights.ctrip.com/online/list/oneway-xiy-bkk?depdate=2027-01-07&amp;cabin=y_s&amp;adult=1' target='_blank' rel='noopener'>携程订票</a><a class='btn-xs btn-gf' href='https://www.google.com/travel/flights?q=Flights+from+XIY+to+BKK+on+2027-01-07&amp;curr=CNY&amp;hl=zh-CN' target='_blank' rel='noopener'>Google实价</a></div></div><div class='lb-card'><div><div class='lb-top'><span class='lb-dest'>吉隆坡</span><span class='lb-code'>KUL</span></div><div class='lb-price'>¥895</div><div class='lb-meta' style='margin-bottom:4px'>目标阈值: ¥550</div><div class='lb-meta'><b>广州</b>出发 · 2026-12-10<br>亚航 直飞</div></div><div class='lb-links'><a class='btn-xs btn-ctrip' href='https://flights.ctrip.com/online/list/oneway-can-kul?depdate=2026-12-10&amp;cabin=y_s&amp;adult=1' target='_blank' rel='noopener'>携程订票</a><a class='btn-xs btn-gf' href='https://www.google.com/travel/flights?q=Flights+from+CAN+to+KUL+on+2026-12-10&amp;curr=CNY&amp;hl=zh-CN' target='_blank' rel='noopener'>Google实价</a></div></div><div class='lb-card'><div><div class='lb-top'><span class='lb-dest'>巴厘岛</span><span class='lb-code'>DPS</span></div><div class='lb-price'>¥974</div><div class='lb-meta' style='margin-bottom:4px'>目标阈值: ¥900</div><div class='lb-meta'><b>广州</b>出发 · 2027-03-03<br>酷航 中转1次</div></div><div class='lb-links'><a class='btn-xs btn-ctrip' href='https://flights.ctrip.com/online/list/oneway-can-dps?depdate=2027-03-03&amp;cabin=y_s&amp;adult=1' target='_blank' rel='noopener'>携程订票</a><a class='btn-xs btn-gf' href='https://www.google.com/travel/flights?q=Flights+from+CAN+to+DPS+on+2027-03-03&amp;curr=CNY&amp;hl=zh-CN' target='_blank' rel='noopener'>Google实价</a></div></div><div class='lb-card'><div class='lb-top'><span class='lb-dest'>金边</span><span class='lb-code'>KTI</span></div><div class='lb-price na'>待放舱</div><div class='lb-meta'>目标 ≤ ¥650</div></div><div class='lb-card'><div class='lb-top'><span class='lb-dest'>科伦坡</span><span class='lb-code'>CMB</span></div><div class='lb-price na'>待放舱</div><div class='lb-meta'>目标 ≤ ¥1100</div></div><div class='lb-card'><div class='lb-top'><span class='lb-dest'>开罗</span><span class='lb-code'>CAI</span></div><div class='lb-price na'>待放舱</div><div class='lb-meta'>目标 ≤ ¥1800</div></div>
+  </div>
+
   <div class="card">
-    <div class="card-title">📊 比价结果</div>
+    <div class="sec-title">🗺️ 「出发地 × 目的地」二维交叉比价热力矩阵</div>
+    <div class="hint">💡 红框 <b>最低</b> 代表去该国家最便宜的国内出发城市；绿底 <b>好价</b> 代表已低于你设定的心理阈值。点击任意格子直接跳转携程对应日期订票页（每天4轮定时任务会自动拼齐全部90天）。</div>
     <div class="table-wrap">
       <table>
-        <thead><tr><th>航线/日期</th><th><span class='dot' style='background:#EA4335'></span>Google机票</th><th>最低价</th><th>最低价航班</th><th>起降时间</th></tr></thead>
-        <tbody><tr><td><span class='tag-d'>去程</span> <b>CAN→DPS</b> 2027-03-04</td><td class='best'>¥974</td><td class='best'>¥974</td><td>酷航中转1次<br><span class='badge' style='background:#EA4335'>Google机票</span></td><td class='time'>10:45<br>→ 19:00</td></tr><tr><td><span class='tag-r'>回程</span> <b>DPS→CAN</b> 2027-03-24</td><td class='best'>¥1488</td><td class='best'>¥1488</td><td>越捷中转1次<br><span class='badge' style='background:#EA4335'>Google机票</span></td><td class='time'>14:00<br>→ 01:30</td></tr><tr><td><span class='tag-r'>回程</span> <b>DPS→CAN</b> 2027-03-31</td><td class='best'>¥1091</td><td class='best'>¥1091</td><td>酷航中转1次<br><span class='badge' style='background:#EA4335'>Google机票</span></td><td class='time'>01:05<br>→ 09:25</td></tr></tbody>
+        <thead>
+          <tr><th class="row-hd">出发地 \ 目的地</th><th>金边<br><span style='font-weight:400;font-size:11px;color:#64748b'>KTI · 阈值¥650</span></th><th>曼谷<br><span style='font-weight:400;font-size:11px;color:#64748b'>BKK · 阈值¥550</span></th><th>吉隆坡<br><span style='font-weight:400;font-size:11px;color:#64748b'>KUL · 阈值¥550</span></th><th>巴厘岛<br><span style='font-weight:400;font-size:11px;color:#64748b'>DPS · 阈值¥900</span></th><th>科伦坡<br><span style='font-weight:400;font-size:11px;color:#64748b'>CMB · 阈值¥1100</span></th><th>开罗<br><span style='font-weight:400;font-size:11px;color:#64748b'>CAI · 阈值¥1800</span></th></tr>
+        </thead>
+        <tbody>
+          <tr><td class='row-hd'>郑州 <span style='color:#94a3b8;font-weight:500;font-size:11px'>CGO</span></td><td class='na'>—</td><td class='na'>—</td><td class='na'>—</td><td class='na'>—</td><td class='na'>—</td><td class='na'>—</td></tr><tr><td class='row-hd'>武汉 <span style='color:#94a3b8;font-weight:500;font-size:11px'>WUH</span></td><td class='na'>—</td><td class='na'>—</td><td class='na'>—</td><td class='na'>—</td><td class='na'>—</td><td class='na'>—</td></tr><tr><td class='row-hd'>成都 <span style='color:#94a3b8;font-weight:500;font-size:11px'>TFU</span></td><td class='na'>—</td><td class='na'>—</td><td class='na'>—</td><td class='na'>—</td><td class='na'>—</td><td class='na'>—</td></tr><tr><td class='row-hd'>西安 <span style='color:#94a3b8;font-weight:500;font-size:11px'>XIY</span></td><td class='na'>—</td><td><a class='mcell win' href='https://flights.ctrip.com/online/list/oneway-xiy-bkk?depdate=2027-01-07&amp;cabin=y_s&amp;adult=1' target='_blank' rel='noopener' title='点击跳转携程预订 西安→曼谷 2027-01-07'><div class='mp'>¥759<span class='wtag'>最低</span></div><div class='md'>01-07 · 深航 BKK 中转1次</div></a></td><td class='na'>—</td><td class='na'>—</td><td class='na'>—</td><td class='na'>—</td></tr><tr><td class='row-hd'>上海 <span style='color:#94a3b8;font-weight:500;font-size:11px'>PVG</span></td><td class='na'>—</td><td class='na'>—</td><td class='na'>—</td><td><a class='mcell' href='https://flights.ctrip.com/online/list/oneway-pvg-dps?depdate=2026-12-10&amp;cabin=y_s&amp;adult=1' target='_blank' rel='noopener' title='点击跳转携程预订 上海→巴厘岛 2026-12-10'><div class='mp'>¥1105</div><div class='md'>12-10 · 越捷 中转1次</div></a></td><td class='na'>—</td><td class='na'>—</td></tr><tr><td class='row-hd'>广州 <span style='color:#94a3b8;font-weight:500;font-size:11px'>CAN</span></td><td class='na'>—</td><td class='na'>—</td><td><a class='mcell win' href='https://flights.ctrip.com/online/list/oneway-can-kul?depdate=2026-12-10&amp;cabin=y_s&amp;adult=1' target='_blank' rel='noopener' title='点击跳转携程预订 广州→吉隆坡 2026-12-10'><div class='mp'>¥895<span class='wtag'>最低</span></div><div class='md'>12-10 · 亚航 直飞</div></a></td><td><a class='mcell win' href='https://flights.ctrip.com/online/list/oneway-can-dps?depdate=2027-03-03&amp;cabin=y_s&amp;adult=1' target='_blank' rel='noopener' title='点击跳转携程预订 广州→巴厘岛 2027-03-03'><div class='mp'>¥974<span class='wtag'>最低</span></div><div class='md'>03-03 · 酷航 中转1次</div></a></td><td class='na'>—</td><td class='na'>—</td></tr><tr><td class='row-hd'>昆明 <span style='color:#94a3b8;font-weight:500;font-size:11px'>KMG</span></td><td class='na'>—</td><td><a class='mcell win' href='https://flights.ctrip.com/online/list/oneway-kmg-bkk?depdate=2027-02-16&amp;cabin=y_s&amp;adult=1' target='_blank' rel='noopener' title='点击跳转携程预订 昆明→曼谷 2027-02-16'><div class='mp'>¥759<span class='wtag'>最低</span></div><div class='md'>02-16 · 南航 BKK 中转1次</div></a></td><td class='na'>—</td><td class='na'>—</td><td class='na'>—</td><td class='na'>—</td></tr>
+        </tbody>
       </table>
     </div>
-    <div class='total'><span class='total-lbl'>全口岸组合最低往返（含异地缺口程）</span><span class='total-p'>¥2065</span><span class='total-sub'>去程 CAN→DPS (2027-03-04) ¥974 ＋ 回程 DPS→CAN (2027-03-31) ¥1091</span></div>
   </div>
+
   <div class="card">
-    <div class="card-title">📈 价格走势（近7天，多平台）</div>
-    <div class="trend-tabs" id="tabs"></div>
-    <div class="legend" id="lg"></div>
-    <canvas id="cv" height="250"></canvas>
-    <div class="nodata" id="nd" style="display:none">暂无足够历史数据，随监控积累后将显示</div>
+    <div class="sec-title">📅 按目的地查看未来 90 天低价日期排期 Top 45</div>
+    <div class="tabs" id="dtabs"></div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th style="text-align:left">航线（含实际落地机场）</th>
+            <th>出发日期</th>
+            <th>含税单程价</th>
+            <th>执飞航司 / 中转</th>
+            <th>起降时刻</th>
+            <th>直达比价</th>
+          </tr>
+        </thead>
+        <tbody id="dtbody"></tbody>
+      </table>
+    </div>
   </div>
-  <div class="footer">由 flight-price-monitor 自动生成 · Google机票 · 以实际购票页面为准</div>
+
+  <div class="footer">由 GitHub Actions 每天 4 次自动更新并推送微信 · 价格为经济舱单程含税参考价，以实际出票页面为准</div>
 </div>
 <script>
-const TD={"CAN→DPS 2027-03-04": {"gflights": [{"t": "2026-12-04 21:16:27", "v": 974.0}]}, "DPS→CAN 2027-03-24": {"gflights": [{"t": "2026-12-04 13:13:08", "v": 1483.0}, {"t": "2026-12-04 21:16:31", "v": 1488.0}]}, "DPS→CAN 2027-03-31": {"gflights": [{"t": "2026-12-04 21:16:37", "v": 1091.0}]}};const CM={"gflights": "#EA4335"};const NM={"gflights": "Google机票"};
-var allDates=Object.keys(TD).sort(),idx=0;
-var cv=document.getElementById('cv'),nd=document.getElementById('nd'),ctx=cv?cv.getContext('2d'):null;
-function tabs(){var el=document.getElementById('tabs');if(!el)return;el.innerHTML='';
-  allDates.forEach(function(d,i){var b=document.createElement('button');
-    b.className='ttab'+(i===idx?' active':'');b.textContent=d;
-    b.onclick=function(){idx=i;tabs();draw(d)};el.appendChild(b)})}
-function draw(date){if(!ctx)return;var dd=TD[date]||{};
-  var ps=Object.keys(dd).filter(function(p){return dd[p]&&dd[p].length>0});
-  if(!ps.length){cv.style.display='none';nd.style.display='block';legend([]);return}
-  cv.style.display='block';nd.style.display='none';
-  var DPR=window.devicePixelRatio||1,W=cv.parentElement.offsetWidth||760,H=250;
-  cv.width=W*DPR;cv.height=H*DPR;cv.style.width=W+'px';cv.style.height=H+'px';
-  ctx.setTransform(DPR,0,0,DPR,0,0);ctx.clearRect(0,0,W,H);
-  var PL=66,PR=20,PT=22,PB=50,pw=W-PL-PR,ph=H-PT-PB;
-  var allTs=[],allV=[];ps.forEach(function(p){(dd[p]||[]).forEach(function(pt){allTs.push(pt.t);allV.push(pt.v)})});
-  var tsU=allTs.filter(function(v,i,a){return a.indexOf(v)===i}).sort();
-  var mn=Math.min.apply(null,allV),mx=Math.max.apply(null,allV),sp=mx-mn||1;
-  var t0=new Date(tsU[0]).getTime(),tN=new Date(tsU[tsU.length-1]).getTime(),tSp=tN-t0||1;
-  function tx(ts){return PL+pw*(new Date(ts).getTime()-t0)/tSp}
-  function ty(v){return PT+ph*(1-(v-mn)/sp)}
-  ctx.strokeStyle='#eef0f5';ctx.lineWidth=1;
-  for(var g=0;g<=4;g++){var gy=PT+ph*(g/4);ctx.beginPath();ctx.moveTo(PL,gy);ctx.lineTo(W-PR,gy);ctx.stroke();
-    ctx.fillStyle='#9ca3af';ctx.font='11px system-ui';ctx.textAlign='right';
-    ctx.fillText('¥'+(mx-sp*(g/4)).toFixed(0),PL-8,gy+4)}
-  ctx.fillStyle='#9ca3af';ctx.textAlign='center';ctx.font='10px system-ui';
-  var sl=Math.max(1,Math.floor(tsU.length/7));
-  tsU.forEach(function(ts,i){if(i%sl!==0&&i!==tsU.length-1)return;ctx.fillText(ts.slice(5,16),tx(ts),H-8)});
-  ps.forEach(function(p){var pts=dd[p];if(!pts||!pts.length)return;var c=CM[p]||'#888';
-    ctx.strokeStyle=c;ctx.lineWidth=2.5;ctx.lineJoin='round';ctx.lineCap='round';ctx.beginPath();
-    pts.forEach(function(pt,i){var x=tx(pt.t),y=ty(pt.v);i?ctx.lineTo(x,y):ctx.moveTo(x,y)});ctx.stroke();
-    pts.forEach(function(pt){ctx.beginPath();ctx.arc(tx(pt.t),ty(pt.v),4,0,Math.PI*2);
-      ctx.fillStyle=c;ctx.fill();ctx.beginPath();ctx.arc(tx(pt.t),ty(pt.v),2,0,Math.PI*2);
-      ctx.fillStyle='#fff';ctx.fill()});
-    var last=pts[pts.length-1];ctx.fillStyle=c;ctx.font='bold 12px system-ui';
-    ctx.textAlign='left';ctx.fillText('¥'+last.v.toFixed(0),tx(last.t)+8,ty(last.v)-6)});
-  legend(ps)}
-function legend(ps){var el=document.getElementById('lg');if(!el)return;
-  el.innerHTML=ps.map(function(p){return'<div class="legend-item"><span class="lline" style="background:'+(CM[p]||'#888')+'"></span><span>'+(NM[p]||p)+'</span></div>'}).join('')}
-if(allDates.length){tabs();draw(allDates[0])}else{if(nd)nd.style.display='block';if(cv)cv.style.display='none'}
-window.addEventListener('resize',function(){if(allDates.length)draw(allDates[idx])});
+const DETAILS = {"KTI": [], "BKK": [{"platform": "gflights", "from": "XIY", "from_name": "西安", "to": "BKK", "to_name": "曼谷", "to_airport": "BKK", "date": "2027-01-07", "price": 759.0, "airline": "深航", "flight_no": "BKK 中转1次", "depart_time": "18:10", "arrive_time": "01:20", "fetched_at": "2026-12-05 06:52:02", "below_threshold": false, "ctrip_url": "https://flights.ctrip.com/online/list/oneway-xiy-bkk?depdate=2027-01-07&cabin=y_s&adult=1", "gflights_url": "https://www.google.com/travel/flights?q=Flights+from+XIY+to+BKK+on+2027-01-07&curr=CNY&hl=zh-CN"}, {"platform": "gflights", "from": "KMG", "from_name": "昆明", "to": "BKK", "to_name": "曼谷", "to_airport": "BKK", "date": "2027-02-16", "price": 759.0, "airline": "南航", "flight_no": "BKK 中转1次", "depart_time": "07:00", "arrive_time": "12:55", "fetched_at": "2026-12-05 06:52:38", "below_threshold": false, "ctrip_url": "https://flights.ctrip.com/online/list/oneway-kmg-bkk?depdate=2027-02-16&cabin=y_s&adult=1", "gflights_url": "https://www.google.com/travel/flights?q=Flights+from+KMG+to+BKK+on+2027-02-16&curr=CNY&hl=zh-CN"}, {"platform": "gflights", "from": "KMG", "from_name": "昆明", "to": "BKK", "to_name": "曼谷", "to_airport": "BKK", "date": "2027-02-24", "price": 759.0, "airline": "南航", "flight_no": "BKK 中转1次", "depart_time": "10:50", "arrive_time": "18:15", "fetched_at": "2026-12-05 06:52:40", "below_threshold": false, "ctrip_url": "https://flights.ctrip.com/online/list/oneway-kmg-bkk?depdate=2027-02-24&cabin=y_s&adult=1", "gflights_url": "https://www.google.com/travel/flights?q=Flights+from+KMG+to+BKK+on+2027-02-24&curr=CNY&hl=zh-CN"}, {"platform": "gflights", "from": "KMG", "from_name": "昆明", "to": "BKK", "to_name": "曼谷", "to_airport": "DMK", "date": "2027-02-04", "price": 1123.0, "airline": "泰国亚航", "flight_no": "DMK 直飞", "depart_time": "13:30", "arrive_time": "14:55", "fetched_at": "2026-12-05 06:52:35", "below_threshold": false, "ctrip_url": "https://flights.ctrip.com/online/list/oneway-kmg-dmk?depdate=2027-02-04&cabin=y_s&adult=1", "gflights_url": "https://www.google.com/travel/flights?q=Flights+from+KMG+to+DMK+on+2027-02-04&curr=CNY&hl=zh-CN"}], "KUL": [{"platform": "gflights", "from": "CAN", "from_name": "广州", "to": "KUL", "to_name": "吉隆坡", "to_airport": "KUL", "date": "2026-12-10", "price": 895.0, "airline": "亚航", "flight_no": "直飞", "depart_time": "01:35", "arrive_time": "05:45", "fetched_at": "2026-12-05 06:52:06", "below_threshold": false, "ctrip_url": "https://flights.ctrip.com/online/list/oneway-can-kul?depdate=2026-12-10&cabin=y_s&adult=1", "gflights_url": "https://www.google.com/travel/flights?q=Flights+from+CAN+to+KUL+on+2026-12-10&curr=CNY&hl=zh-CN"}], "DPS": [{"platform": "gflights", "from": "CAN", "from_name": "广州", "to": "DPS", "to_name": "巴厘岛", "to_airport": "DPS", "date": "2027-03-03", "price": 974.0, "airline": "酷航", "flight_no": "中转1次", "depart_time": "10:45", "arrive_time": "19:00", "fetched_at": "2026-12-04 13:24:36", "below_threshold": false, "ctrip_url": "https://flights.ctrip.com/online/list/oneway-can-dps?depdate=2027-03-03&cabin=y_s&adult=1", "gflights_url": "https://www.google.com/travel/flights?q=Flights+from+CAN+to+DPS+on+2027-03-03&curr=CNY&hl=zh-CN"}, {"platform": "gflights", "from": "CAN", "from_name": "广州", "to": "DPS", "to_name": "巴厘岛", "to_airport": "DPS", "date": "2027-03-04", "price": 974.0, "airline": "酷航", "flight_no": "中转1次", "depart_time": "10:45", "arrive_time": "19:00", "fetched_at": "2026-12-04 21:16:27", "below_threshold": false, "ctrip_url": "https://flights.ctrip.com/online/list/oneway-can-dps?depdate=2027-03-04&cabin=y_s&adult=1", "gflights_url": "https://www.google.com/travel/flights?q=Flights+from+CAN+to+DPS+on+2027-03-04&curr=CNY&hl=zh-CN"}, {"platform": "gflights", "from": "PVG", "from_name": "上海", "to": "DPS", "to_name": "巴厘岛", "to_airport": "DPS", "date": "2026-12-10", "price": 1105.0, "airline": "越捷", "flight_no": "中转1次", "depart_time": "02:20", "arrive_time": "16:25", "fetched_at": "2026-12-05 06:52:05", "below_threshold": false, "ctrip_url": "https://flights.ctrip.com/online/list/oneway-pvg-dps?depdate=2026-12-10&cabin=y_s&adult=1", "gflights_url": "https://www.google.com/travel/flights?q=Flights+from+PVG+to+DPS+on+2026-12-10&curr=CNY&hl=zh-CN"}], "CMB": [], "CAI": []};
+const DESTS = [{"code": "KTI", "name": "金边", "threshold": 650.0}, {"code": "BKK", "name": "曼谷", "threshold": 550.0}, {"code": "KUL", "name": "吉隆坡", "threshold": 550.0}, {"code": "DPS", "name": "巴厘岛", "threshold": 900.0}, {"code": "CMB", "name": "科伦坡", "threshold": 1100.0}, {"code": "CAI", "name": "开罗", "threshold": 1800.0}];
+let curDest = DESTS.length ? DESTS[0].code : '';
+
+function esc(s) {
+  return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function renderTabs() {
+  const box = document.getElementById('dtabs');
+  box.innerHTML = DESTS.map(d => {
+    const cnt = (DETAILS[d.code] || []).length;
+    const cls = d.code === curDest ? 'tab active' : 'tab';
+    return `<button class="${cls}" onclick="pickDest('${d.code}')">${esc(d.name)} (${d.code}) · ${cnt}条</button>`;
+  }).join('');
+}
+
+function renderDetailTable() {
+  const tbody = document.getElementById('dtbody');
+  const rows = DETAILS[curDest] || [];
+  if (!rows.length) {
+    tbody.innerHTML = `<tr><td colspan="6" class="na" style="padding:28px">当前分片暂无报价，等待下一轮自动扫描补充</td></tr>`;
+    return;
+  }
+  tbody.innerHTML = rows.map(r => {
+    const badge = r.below_threshold ? `<span class="dtag">破阈值</span>` : '';
+    return `<tr>
+      <td style="text-align:left;font-weight:700">${esc(r.from_name)} (${esc(r.from)}) → ${esc(r.to_name)} (${esc(r.to_airport)})</td>
+      <td><b>${esc(r.date)}</b></td>
+      <td style="font-weight:800;font-size:15px;color:${r.below_threshold ? '#059669' : '#dc2626'}">¥${Math.round(r.price)}${badge}</td>
+      <td>${esc(r.airline)} · ${esc(r.flight_no)}</td>
+      <td style="color:#64748b">${esc(r.depart_time)} → ${esc(r.arrive_time)}</td>
+      <td>
+        <a class="btn-xs btn-ctrip" href="${esc(r.ctrip_url)}" target="_blank" rel="noopener">携程</a>
+        <a class="btn-xs btn-gf" href="${esc(r.gflights_url)}" target="_blank" rel="noopener">Google</a>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+function pickDest(code) {
+  curDest = code;
+  renderTabs();
+  renderDetailTable();
+}
+
+if (curDest) {
+  renderTabs();
+  renderDetailTable();
+}
 </script>
 </body>
 </html>
