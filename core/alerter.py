@@ -117,6 +117,84 @@ class Alerter:
             for _, best_p, _, _, state_key in triggered_items:
                 self.storage.set_alert_state(state_key, best_p.price)
 
+    def send_full_matrix_digest(self, routes: List[Route], prices_by_key: Dict[str, List[FlightPrice]]) -> bool:
+        """强制发送当前全矩阵各目的地最低单程汇总卡片到微信（无论是否破阈值）。"""
+        if not self.notifier:
+            self.logger.warning("未配置推送通道，无法发送全矩阵汇总")
+            return False
+
+        # 按目的地归口，合并本轮抓取与 SQLite 最近缓存的报价
+        by_dest: Dict[str, tuple[Route, FlightPrice, List[FlightPrice]]] = {}
+        dest_routes: Dict[str, List[Route]] = {}
+        for rt in routes:
+            dest_routes.setdefault(rt.to_code, []).append(rt)
+
+        for dc, rlist in dest_routes.items():
+            all_candidates: List[tuple[Route, FlightPrice]] = []
+            for rt in rlist:
+                rkey = f"{rt.from_code}-{rt.to_code}"
+                for p in (prices_by_key.get(rkey) or []):
+                    all_candidates.append((rt, p))
+            if self.storage:
+                # 同时合并 SQLite 历史缓存中的未来日期最低价，确保战报覆盖所有已扫分片
+                with self.storage._conn() as c:
+                    for rt in rlist:
+                        row = c.execute(
+                            "SELECT platform, from_city, to_city, depart_date, price, airline, "
+                            "flight_no, depart_time, arrive_time, fetched_at, COALESCE(extra,'') "
+                            "FROM flight_prices WHERE UPPER(from_city)=? AND UPPER(to_city)=? "
+                            "AND depart_date >= date('now') ORDER BY price ASC LIMIT 1",
+                            (rt.from_code.upper(), rt.to_code.upper()),
+                        ).fetchone()
+                        if row:
+                            all_candidates.append((rt, FlightPrice(
+                                platform=row[0], from_city=row[1], to_city=row[2],
+                                depart_date=row[3], price=float(row[4]), airline=row[5] or "",
+                                flight_no=row[6] or "", depart_time=row[7] or "",
+                                arrive_time=row[8] or "", fetched_at=row[9], extra=row[10] or "",
+                            )))
+            if all_candidates:
+                all_candidates.sort(key=lambda x: (x[1].price, x[1].depart_date))
+                win_rt, win_p = all_candidates[0]
+                by_dest[dc] = (win_rt, win_p, [x[1] for x in all_candidates[:5]])
+
+        if not by_dest:
+            return self.notifier.send("✈️ 机票矩阵雷达已运行", "本轮暂未抓取到有效报价，请稍后查看在线大盘。")
+
+        ranked = sorted(by_dest.values(), key=lambda x: x[1].price)
+        top_rt, top_p, _ = ranked[0]
+        title = f"📊 90天机票矩阵战报：最低 {top_rt.from_name}→{top_rt.to_name} ¥{top_p.price:.0f}"
+
+        lines = [
+            "## 🌏 7出发地 × 6目的地 · 90天最低单程汇总",
+            "",
+            "当前各目的地全网最优出发城市与含税底价排行：",
+            "",
+        ]
+        for idx, (rt, bp, top5) in enumerate(ranked, 1):
+            ap_code = (bp.extra or rt.to_code).upper()
+            gf_url = self._build_view_url(rt, bp.depart_date, bp.platform, ap_code)
+            ctrip_url = (
+                f"https://flights.ctrip.com/online/list/oneway-{rt.from_code.lower()}-{ap_code.lower()}"
+                f"?depdate={bp.depart_date}&cabin=y_s&adult=1"
+            )
+            status = "🔥 **已破目标价**" if (rt.alert_threshold and bp.price <= rt.alert_threshold) else f"目标 ≤¥{rt.alert_threshold:.0f}"
+            lines.extend([
+                f"### {idx}. {rt.to_name}（{ap_code}）：最低 **¥{bp.price:.0f}**（{status}）",
+                f"- **最优走法**：**{rt.from_name}（{rt.from_code}）出发** · `{bp.depart_date}` · {bp.airline} {bp.flight_no} ({bp.depart_time}→{bp.arrive_time})",
+                f"- [👉 携程单程直达]({ctrip_url}) · [👉 Google机票实价]({gf_url})",
+                "",
+            ])
+
+        gh_repo = os.environ.get("GITHUB_REPOSITORY", "lisanchuan1014-ctrl/flight-matrix-radar")
+        if "/" in gh_repo:
+            owner, repo_name = gh_repo.split("/", 1)
+            report_url = f"https://{owner}.github.io/{repo_name}/data/report.html"
+            lines.append("---")
+            lines.append(f"🗺️ [点击查看完整 7×6 二维交叉比价大盘]({report_url})")
+
+        return self.notifier.send(title, "\n".join(lines))
+
     def _should_push_matrix(self, cur: float, last: Optional[float]):
         if last is None:
             return True, "首次破阈值"
