@@ -60,7 +60,9 @@ def _compute_matrix_dates(mcfg: dict, logger) -> List[str]:
         )
         return selected
 
-    step = max(1, int(mcfg.get("manual_step_days", 4)))
+    step = max(1, int(mcfg.get("manual_step_days", 5)))
+    if os.environ.get("FORCE_WECHAT_PUSH", "").lower() == "true":
+        step = max(step, 15)  # 立即推微信模式采用快速抽样（6个代表日，约45秒出战报）
     selected = all_dates[0::step]
     logger.info(
         "全景抽样模式 (step=%d): 本轮扫描 %d/%d 天 (%s ~ %s)",
@@ -160,7 +162,10 @@ def make_job(cfg: dict, logger, storage: PriceStorage, alerter: Alerter):
                         storage.save_many(prices)
                         prices_by_key.setdefault(rkey, []).extend(prices)
 
-        alerter.check_and_alert_batch(routes, prices_by_key)
+        if os.environ.get("FORCE_WECHAT_PUSH", "").lower() == "true":
+            alerter.send_full_matrix_digest(routes, prices_by_key)
+        else:
+            alerter.check_and_alert_batch(routes, prices_by_key)
         logger.info("===== 本轮抓取结束 =====")
 
     return job
