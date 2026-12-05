@@ -81,7 +81,7 @@ jobs:
       - name: Install dependencies
         run: |
           pip install -r requirements.txt
-          if grep -Eq "ctrip|qunar|tongcheng" config.yaml || echo "${{ github.event.inputs.platforms }}" | grep -Eq "ctrip|qunar|tongcheng"; then
+          if grep -Eq "^[[:space:]]*-[[:space:]]*(ctrip|ctrip_intl|qunar|tongcheng)\b" config.yaml || echo "${{ github.event.inputs.platforms }}" | grep -Eq "\b(ctrip|ctrip_intl|qunar|tongcheng)\b"; then
             python -m playwright install chromium --with-deps
           fi
 
