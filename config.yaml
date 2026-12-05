@@ -3,9 +3,9 @@
 
 matrix:
   rolling_days: 90          # 自动监控「明天 ~ 未来第90天」（随时间每天自动往后顺延）
-  shards: 4                 # 配合每天4次定时任务，分4片交错扫描完90天全部日期
-  manual_step_days: 4       # 手动点 Run workflow 测试时每隔4天抽样，约1~2分钟快速铺满3个月大盘
-  max_workers: 10           # 并发查询线程数
+  shards: 6                 # 配合定时任务分6片交错扫描完90天全部日期，温和请求不触发限流
+  manual_step_days: 5       # 手动点 Run workflow 测试时每隔5天抽样（18个日期，约2.5分钟稳拿全矩阵）
+  max_workers: 4            # 温和并发线程数，避免 Google Flights 瞬时限流
 
   origins:
     - { code: CGO, name: 郑州 }
@@ -35,8 +35,8 @@ schedule:
 crawler:
   headless: true
   timeout_seconds: 30
-  delay_min: 0.15
-  delay_max: 0.45
+  delay_min: 0.6
+  delay_max: 1.2
   debug: false
   debug_dir: debug
   user_data_dir: user_data
