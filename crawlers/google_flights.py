@@ -57,11 +57,14 @@ def _safe_parse_html(html: str) -> list[dict]:
             legs = flight[2] or []
             dep_time, arr_time, stops_desc = "", "", ""
             if legs:
+                stops = len(legs) - 1
+                if stops > 2:
+                    # 剔除绕飞全球中转3次以上的奇葩天价联程废票（如上海经欧洲转3次去金边 ¥10639）
+                    continue
                 t_dep = [*(legs[0][8] or []), None, None]
                 t_arr = [*(legs[-1][10] or []), None, None]
                 dep_time = f"{(t_dep[0] or 0):02d}:{(t_dep[1] or 0):02d}"
                 arr_time = f"{(t_arr[0] or 0):02d}:{(t_arr[1] or 0):02d}"
-                stops = len(legs) - 1
                 stops_desc = "直飞" if stops == 0 else f"中转{stops}次"
             parsed.append({
                 "price": float(price),
@@ -122,7 +125,7 @@ class GoogleFlightsCrawler(BaseCrawler):
             for ap in airports:
                 try:
                     query = create_query(
-                        flights=[FlightQuery(date=date, from_airport=fc, to_airport=ap)],
+                        flights=[FlightQuery(date=date, from_airport=fc, to_airport=ap, max_stops=2)],
                         seat="economy",
                         trip="one-way",
                         passengers=Passengers(adults=1),
