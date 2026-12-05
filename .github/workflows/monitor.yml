@@ -97,13 +97,14 @@ jobs:
 
       - name: Run price monitor (one round)
         run: python main.py --once
-        timeout-minutes: 15
+        timeout-minutes: 20
 
       - name: Export latest results to JSON & HTML report
         run: |
           mkdir -p docs/data
           python scripts/export_results.py \
             --db data/prices.db \
+            --config config.yaml \
             --out docs/data/latest.json
           python scripts/render_report.py \
             --results-file docs/data/latest.json \
