@@ -6,6 +6,10 @@ on:
     - cron: '0 0,4,8,12,16,20 * * *'
   workflow_dispatch:
     inputs:
+      force_push:
+        description: '是否立即推送一份全矩阵最低价汇总到微信？(填 true 则无论是否破阈值都立即发一条战报)'
+        required: false
+        default: 'false'
       use_custom_inputs:
         description: '是否临时覆盖 config.yaml？(填 true 则用下方单航线参数；默认 false 直接跑 config.yaml 多航线)'
         required: false
@@ -55,6 +59,7 @@ jobs:
       SERVERCHAN_SEND_KEY: ${{ secrets.SERVERCHAN_SEND_KEY }}
       SERVERCHAN_KEY: ${{ secrets.SERVERCHAN_KEY }}
       PUSHPLUS_TOKEN: ${{ secrets.PUSHPLUS_TOKEN }}
+      FORCE_WECHAT_PUSH: ${{ github.event.inputs.force_push || 'false' }}
     steps:
       - uses: actions/checkout@v4
         with:
