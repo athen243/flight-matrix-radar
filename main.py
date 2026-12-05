@@ -23,25 +23,26 @@ def load_config(path: str) -> dict:
         return yaml.safe_load(f)
 
 
-def _compute_matrix_dates(mcfg: dict, logger) -> List[str]:
-    """计算矩阵扫描日期列表（支持动态滚动 rolling_days 或固定区间 start_date~end_date + 分片轮询）。"""
+def _compute_all_matrix_dates(mcfg: dict) -> List[str]:
     bjt = timezone(timedelta(hours=8))
     today_bjt = datetime.now(bjt).date()
-
     if mcfg.get("rolling_days"):
         days = int(mcfg["rolling_days"])
         start = today_bjt + timedelta(days=1)
-        all_dates = [(start + timedelta(days=i)).isoformat() for i in range(days)]
-    elif mcfg.get("start_date") and mcfg.get("end_date"):
+        return [(start + timedelta(days=i)).isoformat() for i in range(days)]
+    if mcfg.get("start_date") and mcfg.get("end_date"):
         s = datetime.strptime(str(mcfg["start_date"]), "%Y-%m-%d").date()
         e = datetime.strptime(str(mcfg["end_date"]), "%Y-%m-%d").date()
         if s <= today_bjt:
             s = today_bjt + timedelta(days=1)
         span = max(0, (e - s).days + 1)
-        all_dates = [(s + timedelta(days=i)).isoformat() for i in range(span)]
-    else:
-        all_dates = list(mcfg.get("dates") or [])
+        return [(s + timedelta(days=i)).isoformat() for i in range(span)]
+    return list(mcfg.get("dates") or [])
 
+
+def _compute_matrix_dates(mcfg: dict, logger) -> List[str]:
+    """计算 Google Flights 分片扫描日期列表（携程日历接口每次直接扫全部 90 天）。"""
+    all_dates = _compute_all_matrix_dates(mcfg)
     if not all_dates:
         return []
 
@@ -127,6 +128,7 @@ def make_job(cfg: dict, logger, storage: PriceStorage, alerter: Alerter):
 
     def job():
         routes = build_routes(cfg, logger)
+        all_90_dates = _compute_all_matrix_dates(cfg.get("matrix") or {})
         logger.info("===== 开始抓取：共 %d 条航线组合，平台=%s =====", len(routes), platforms)
         prices_by_key: Dict[str, List[FlightPrice]] = {}
 
@@ -136,11 +138,13 @@ def make_job(cfg: dict, logger, storage: PriceStorage, alerter: Alerter):
                 logger.warning("未知平台: %s，已跳过", pname)
                 continue
 
-            # gflights 纯 HTTP/2 支持多线程并发高速扫描
-            if pname == "gflights" and len(routes) > 1:
-                def _worker(rt: Route) -> tuple[str, List[FlightPrice]]:
-                    c = cls(crawler_cfg, logger)
-                    res = c.fetch_route(rt)
+            if pname in ("ctrip_cal", "gflights") and len(routes) > 1:
+                def _worker(rt: Route, _cls=cls, _pname=pname) -> tuple[str, List[FlightPrice]]:
+                    c = _cls(crawler_cfg, logger)
+                    if _pname == "ctrip_cal" and all_90_dates:
+                        res = c.fetch_route(rt, full_dates=all_90_dates)
+                    else:
+                        res = c.fetch_route(rt)
                     return f"{rt.from_code}-{rt.to_code}", res
 
                 with ThreadPoolExecutor(max_workers=max_workers) as pool:

@@ -25,6 +25,7 @@ matrix:
     - { code: CAI, name: 开罗,   alert_threshold: 1800 }
 
 platforms:
+  - ctrip_cal
   - gflights
 
 schedule:
