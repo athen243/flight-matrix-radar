@@ -1,18 +1,16 @@
-"""机票价格监控 主入口
-
-用法:
-    python main.py                # 按 config.yaml 配置启动定时监控
-    python main.py --once         # 立即跑一次后退出
-    python main.py -c other.yaml  # 指定配置文件
-"""
+"""机票价格监控 主入口（支持单航线 routes 与多出发地×多目的地×90天全矩阵 matrix 模式）。"""
 import argparse
+import os
 import sys
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from typing import Dict, List
 
 import yaml
 
 from core.logger import setup_logger
-from core.models import Route
+from core.models import FlightPrice, Route
 from core.storage import PriceStorage
 from core.alerter import Alerter
 from core.scheduler import run_scheduler
@@ -25,42 +23,143 @@ def load_config(path: str) -> dict:
         return yaml.safe_load(f)
 
 
-def build_routes(cfg: dict):
-    routes = []
-    for r in cfg.get("routes", []):
-        routes.append(Route(
-            from_code=r["from"],
-            from_name=r.get("from_name", r["from"]),
-            to_code=r["to"],
-            to_name=r.get("to_name", r["to"]),
-            dates=list(r.get("dates", [])),
-            alert_threshold=float(r.get("alert_threshold", 0) or 0),
-        ))
+def _compute_matrix_dates(mcfg: dict, logger) -> List[str]:
+    """计算矩阵扫描日期列表（支持动态滚动 rolling_days 或固定区间 start_date~end_date + 分片轮询）。"""
+    bjt = timezone(timedelta(hours=8))
+    today_bjt = datetime.now(bjt).date()
+
+    if mcfg.get("rolling_days"):
+        days = int(mcfg["rolling_days"])
+        start = today_bjt + timedelta(days=1)
+        all_dates = [(start + timedelta(days=i)).isoformat() for i in range(days)]
+    elif mcfg.get("start_date") and mcfg.get("end_date"):
+        s = datetime.strptime(str(mcfg["start_date"]), "%Y-%m-%d").date()
+        e = datetime.strptime(str(mcfg["end_date"]), "%Y-%m-%d").date()
+        if s <= today_bjt:
+            s = today_bjt + timedelta(days=1)
+        span = max(0, (e - s).days + 1)
+        all_dates = [(s + timedelta(days=i)).isoformat() for i in range(span)]
+    else:
+        all_dates = list(mcfg.get("dates") or [])
+
+    if not all_dates:
+        return []
+
+    shards = max(1, int(mcfg.get("shards", 4)))
+    event_name = os.environ.get("GITHUB_EVENT_NAME", "")
+
+    if event_name == "schedule" and shards > 1:
+        # 每天 UTC 01 / 07 / 13 / 19 点分别对应分片 0 / 1 / 2 / 3，交错切片覆盖全期
+        utc_hour = datetime.now(timezone.utc).hour
+        shard_idx = (utc_hour // 6) % shards
+        selected = all_dates[shard_idx::shards]
+        logger.info(
+            "定时分片模式: 当前分片 %d/%d，本轮扫描 %d/%d 天 (%s ~ %s)",
+            shard_idx + 1, shards, len(selected), len(all_dates), selected[0], selected[-1],
+        )
+        return selected
+
+    step = max(1, int(mcfg.get("manual_step_days", 4)))
+    selected = all_dates[0::step]
+    logger.info(
+        "全景抽样模式 (step=%d): 本轮扫描 %d/%d 天 (%s ~ %s)",
+        step, len(selected), len(all_dates), selected[0], selected[-1],
+    )
+    return selected
+
+
+def build_routes(cfg: dict, logger=None) -> List[Route]:
+    routes: List[Route] = []
+
+    # 1. 优先支持 matrix 笛卡尔积配置
+    mcfg = cfg.get("matrix")
+    if isinstance(mcfg, dict):
+        dates = _compute_matrix_dates(mcfg, logger) if logger else list(mcfg.get("dates") or [])
+        origins = mcfg.get("origins") or []
+        destinations = mcfg.get("destinations") or []
+        default_th = float(mcfg.get("alert_threshold", 0) or 0)
+
+        for orig in origins:
+            oc = orig["code"].upper()
+            oname = orig.get("name", oc)
+            for dest in destinations:
+                dc = dest["code"].upper()
+                if oc == dc:
+                    continue
+                dname = dest.get("name", dc)
+                th = float(dest.get("alert_threshold", default_th) or 0)
+                airports = [a.upper() for a in (dest.get("airports") or [dc])]
+                routes.append(
+                    Route(
+                        from_code=oc,
+                        from_name=oname,
+                        to_code=dc,
+                        to_name=dname,
+                        dates=dates,
+                        alert_threshold=th,
+                        to_airports=airports,
+                    )
+                )
+
+    # 2. 兼容附加的独立 routes 列表
+    for r in cfg.get("routes") or []:
+        routes.append(
+            Route(
+                from_code=r["from"].upper(),
+                from_name=r.get("from_name", r["from"]),
+                to_code=r["to"].upper(),
+                to_name=r.get("to_name", r["to"]),
+                dates=list(r.get("dates", [])),
+                alert_threshold=float(r.get("alert_threshold", 0) or 0),
+                to_airports=[a.upper() for a in (r.get("airports") or [r["to"]])],
+            )
+        )
     return routes
 
 
 def make_job(cfg: dict, logger, storage: PriceStorage, alerter: Alerter):
     crawler_cfg = cfg.get("crawler", {})
-    platforms = cfg.get("platforms", ["ctrip", "fliggy", "tongcheng"])
-    routes = build_routes(cfg)
-
-    crawlers = []
-    for name in platforms:
-        cls = REGISTRY.get(name)
-        if cls is None:
-            logger.warning("未知平台: %s，已跳过", name)
-            continue
-        crawlers.append(cls(crawler_cfg, logger))
+    platforms = cfg.get("platforms", ["gflights"])
+    max_workers = int((cfg.get("matrix") or {}).get("max_workers", 10))
 
     def job():
-        logger.info("===== 开始一轮抓取 =====")
-        for route in routes:
-            all_prices = []
-            for c in crawlers:
-                prices = c.safe_fetch(route.from_code, route.to_code, route.dates)
-                storage.save_many(prices)
-                all_prices.extend(prices)
-            alerter.check_and_alert(route, all_prices)
+        routes = build_routes(cfg, logger)
+        logger.info("===== 开始抓取：共 %d 条航线组合，平台=%s =====", len(routes), platforms)
+        prices_by_key: Dict[str, List[FlightPrice]] = {}
+
+        for pname in platforms:
+            cls = REGISTRY.get(pname)
+            if cls is None:
+                logger.warning("未知平台: %s，已跳过", pname)
+                continue
+
+            # gflights 纯 HTTP/2 支持多线程并发高速扫描
+            if pname == "gflights" and len(routes) > 1:
+                def _worker(rt: Route) -> tuple[str, List[FlightPrice]]:
+                    c = cls(crawler_cfg, logger)
+                    res = c.fetch_route(rt)
+                    return f"{rt.from_code}-{rt.to_code}", res
+
+                with ThreadPoolExecutor(max_workers=max_workers) as pool:
+                    futs = [pool.submit(_worker, rt) for rt in routes]
+                    for fut in as_completed(futs):
+                        try:
+                            rkey, prices = fut.result()
+                            if prices:
+                                storage.save_many(prices)
+                                prices_by_key.setdefault(rkey, []).extend(prices)
+                        except Exception as e:
+                            logger.warning("并发抓取子任务异常: %s", e)
+            else:
+                c = cls(crawler_cfg, logger)
+                for rt in routes:
+                    rkey = f"{rt.from_code}-{rt.to_code}"
+                    prices = c.safe_fetch(rt.from_code, rt.to_code, rt.dates)
+                    if prices:
+                        storage.save_many(prices)
+                        prices_by_key.setdefault(rkey, []).extend(prices)
+
+        alerter.check_and_alert_batch(routes, prices_by_key)
         logger.info("===== 本轮抓取结束 =====")
 
     return job
@@ -70,8 +169,7 @@ def main():
     ap = argparse.ArgumentParser(description="机票价格监控工具")
     ap.add_argument("-c", "--config", default="config.yaml", help="配置文件路径")
     ap.add_argument("--once", action="store_true", help="只运行一次后退出")
-    ap.add_argument("--login", metavar="PLATFORM",
-                    help="登录指定平台(ctrip/fliggy/tongcheng)，弹出可见浏览器，登录完成后回车保存会话")
+    ap.add_argument("--login", metavar="PLATFORM", help="登录指定平台并保存会话")
     args = ap.parse_args()
 
     cfg_path = Path(args.config)
@@ -92,10 +190,9 @@ def main():
         notifier=notifier,
         storage=storage,
         push_drop_min=float(notify_cfg.get("push_drop_min", 30)),
-        push_rise_min=float(notify_cfg.get("push_rise_min", 50)),
+        push_rise_min=float(notify_cfg.get("push_rise_min", 99999)),
     )
 
-    # ---- 登录模式 ----
     if args.login:
         name = args.login.strip().lower()
         cls = REGISTRY.get(name)
@@ -113,11 +210,9 @@ def main():
         return
 
     sched_cfg = cfg.get("schedule", {})
-    interval = int(sched_cfg.get("interval_minutes", 30))
-    jitter = int(sched_cfg.get("jitter_minutes", 0))
+    interval = int(sched_cfg.get("interval_minutes", 90))
+    jitter = int(sched_cfg.get("jitter_minutes", 20))
     run_on_start = bool(sched_cfg.get("run_on_start", True))
-    logger.info("启动定时调度，每 %d 分钟一次 (±%d 分钟随机扰动, 首次立即运行=%s)",
-                interval, jitter, run_on_start)
     try:
         run_scheduler(job, interval, run_on_start, jitter_minutes=jitter)
     except (KeyboardInterrupt, SystemExit):
