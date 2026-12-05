@@ -49,9 +49,10 @@ def _compute_matrix_dates(mcfg: dict, logger) -> List[str]:
     event_name = os.environ.get("GITHUB_EVENT_NAME", "")
 
     if event_name == "schedule" and shards > 1:
-        # 每天 UTC 01 / 07 / 13 / 19 点分别对应分片 0 / 1 / 2 / 3，交错切片覆盖全期
+        # 按 24 小时均匀映射各定时班次到对应分片，交错切片覆盖全期
         utc_hour = datetime.now(timezone.utc).hour
-        shard_idx = (utc_hour // 6) % shards
+        slot_hours = max(1, 24 // shards)
+        shard_idx = (utc_hour // slot_hours) % shards
         selected = all_dates[shard_idx::shards]
         logger.info(
             "定时分片模式: 当前分片 %d/%d，本轮扫描 %d/%d 天 (%s ~ %s)",
