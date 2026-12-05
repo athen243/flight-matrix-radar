@@ -145,12 +145,16 @@ def render_html(data: dict) -> str:
             tag = "<span class='wtag'>最低</span>" if is_win else ("<span class='dtag'>好价</span>" if is_deal else "")
             short_date = cell["best_date"][5:]
             al_short = (cell["airline"] or "").split("/")[0][:6]
+            dname = d["name"]
+            bdate = cell["best_date"]
+            curl = cell["ctrip_url"]
+            fno = cell["flight_no"]
             tds.append(
                 f"<td>"
-                f"<a class='{cls}' href='{e(cell['ctrip_url'])}' target='_blank' rel='noopener' "
-                f"title='点击跳转携程预订 {e(oname)}→{e(d[\"name\"])} {e(cell[\"best_date\"])}'>"
+                f"<a class='{cls}' href='{e(curl)}' target='_blank' rel='noopener' "
+                f"title='点击跳转携程预订 {e(oname)}→{e(dname)} {e(bdate)}'>"
                 f"<div class='mp'>¥{p:.0f}{tag}</div>"
-                f"<div class='md'>{e(short_date)} · {e(al_short)} {e(cell['flight_no'])}</div>"
+                f"<div class='md'>{e(short_date)} · {e(al_short)} {e(fno)}</div>"
                 f"</a>"
                 f"</td>"
             )
