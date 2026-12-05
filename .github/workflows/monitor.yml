@@ -2,8 +2,8 @@ name: Flight Price Monitor
 
 on:
   schedule:
-    # 每天北京时间 09:00 / 15:00 / 21:00 / 03:00 自动运行 4 次
-    - cron: '0 1,7,13,19 * * *'
+    # 每天自动运行 6 次（每 4 小时一片，24 小时温和扫完 90 天全部日期，防限流）
+    - cron: '0 0,4,8,12,16,20 * * *'
   workflow_dispatch:
     inputs:
       use_custom_inputs:
