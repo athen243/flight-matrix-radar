@@ -1,5 +1,6 @@
 """低价提醒 + 微信推送（支持单航线提醒与多航线 90 天防刷屏汇总推送）。"""
 import logging
+import os
 from typing import Dict, List, Optional
 
 from .models import FlightPrice, Route
@@ -104,8 +105,12 @@ class Alerter:
                 "",
             ])
 
-        lines.append("---")
-        lines.append("📊 [点击打开全矩阵 90 天比价大盘](https://lisanchuan1014-ctrl.github.io/bali-flight-monitor/data/report.html)")
+        gh_repo = os.environ.get("GITHUB_REPOSITORY", "")
+        if "/" in gh_repo:
+            owner, repo_name = gh_repo.split("/", 1)
+            report_url = f"https://{owner}.github.io/{repo_name}/data/report.html"
+            lines.append("---")
+            lines.append(f"📊 [点击打开全矩阵 90 天比价大盘]({report_url})")
 
         ok = self.notifier.send(title, "\n".join(lines))
         if ok and self.storage:
