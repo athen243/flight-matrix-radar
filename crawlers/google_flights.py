@@ -1,19 +1,19 @@
-"""Google Flights 国际/国内通用爬虫（基于 fast-flights Protobuf 协议 + 容错解析器）。
-
-修复了上游 fast-flights 3.1.0 在部分中转航线缺少碳排字段时抛出
-TypeError: 'NoneType' object is not subscriptable 的问题。
-"""
+"""Google Flights 国际/国内通用爬虫（连接池复用 + 同城多机场合并 + 容错解析）。"""
 from __future__ import annotations
 
 import json
-from typing import List
+import random
+import time
+from typing import List, Optional
 
-from core.models import FlightPrice
+from core.models import FlightPrice, Route
 from .base import BaseCrawler
+
+GFLIGHTS_URL = "https://www.google.com/travel/flights"
 
 
 def _safe_parse_html(html: str) -> list[dict]:
-    """容错解析 Google Flights HTML 内的 script.ds:1 数据，避免单个字段为 None 时整条航线报错。"""
+    """容错解析 Google Flights HTML 内的 script.ds:1 数据。"""
     from selectolax.lexbor import LexborHTMLParser
 
     parser = LexborHTMLParser(html)
@@ -35,7 +35,6 @@ def _safe_parse_html(html: str) -> list[dict]:
     except Exception:
         pass
 
-    # payload[3][0] 为推荐航班，payload[2][0] 为全部其他航班，合并取全量最低价
     raw_groups = []
     for idx in (2, 3):
         try:
@@ -81,61 +80,99 @@ class GoogleFlightsCrawler(BaseCrawler):
     use_mobile = False
 
     def login_url(self) -> str:
-        return "https://www.google.com/travel/flights"
+        return GFLIGHTS_URL
 
     def fetch(self, from_city: str, to_city: str, dates: List[str]) -> List[FlightPrice]:
+        route = Route(
+            from_code=from_city,
+            from_name=from_city,
+            to_code=to_city,
+            to_name=to_city,
+            dates=dates,
+            to_airports=[to_city],
+        )
+        return self.fetch_route(route)
+
+    def fetch_route(self, route: Route) -> List[FlightPrice]:
+        """复用单个 HTTP/2 会话抓取整条航线（支持同城双机场如 DMK+BKK 自动取最低价）。"""
         try:
-            from fast_flights import (
-                FlightQuery,
-                Passengers,
-                create_query,
-                fetch_flights_html,
-            )
+            from primp import Client
+            from fast_flights import FlightQuery, Passengers, create_query
         except ImportError as e:
-            self.logger.error("[gflights] 请先安装 fast-flights>=3.0.0: %s", e)
+            self.logger.error("[gflights] 缺少依赖 fast-flights/primp: %s", e)
             return []
 
         results: List[FlightPrice] = []
-        fc, tc = from_city.upper(), to_city.upper()
+        fc = route.from_code.upper()
+        target_code = route.to_code.upper()
+        airports = [a.upper() for a in (route.to_airports or [target_code])]
+        multi_ap = len(airports) > 1
 
-        for date in dates:
-            try:
-                query = create_query(
-                    flights=[FlightQuery(date=date, from_airport=fc, to_airport=tc)],
-                    seat="economy",
-                    trip="one-way",
-                    passengers=Passengers(adults=1),
-                    currency="CNY",
-                    language="zh-CN",
+        client = Client(
+            impersonate="chrome_145",
+            impersonate_os="macos",
+            referer=True,
+            cookie_store=True,
+        )
+
+        for date in route.dates:
+            best_overall: Optional[dict] = None
+            best_ap = target_code
+
+            for ap in airports:
+                try:
+                    query = create_query(
+                        flights=[FlightQuery(date=date, from_airport=fc, to_airport=ap)],
+                        seat="economy",
+                        trip="one-way",
+                        passengers=Passengers(adults=1),
+                        currency="CNY",
+                        language="zh-CN",
+                    )
+                    resp = client.get(GFLIGHTS_URL, params=query.params())
+                    if resp.status_code == 200:
+                        items = _safe_parse_html(resp.text)
+                        if items:
+                            cand = min(items, key=lambda x: x["price"])
+                            if best_overall is None or cand["price"] < best_overall["price"]:
+                                best_overall = cand
+                                best_ap = ap
+                except Exception as e:
+                    self.logger.debug("[gflights] %s->%s %s 单机场查询异常: %s", fc, ap, date, e)
+                time.sleep(random.uniform(self.delay_min, self.delay_max))
+
+            if best_overall is not None:
+                flt_desc = (
+                    f"{best_ap} {best_overall['flight_no']}".strip()
+                    if multi_ap
+                    else best_overall["flight_no"]
                 )
-                html = fetch_flights_html(query)
-                items = _safe_parse_html(html)
-                if not items:
-                    self.logger.warning("[gflights] %s->%s %s 暂无有效报价", fc, tc, date)
-                    self._sleep()
-                    continue
-
-                best = min(items, key=lambda x: x["price"])
                 results.append(
                     FlightPrice(
                         platform=self.name,
-                        from_city=from_city,
-                        to_city=to_city,
+                        from_city=fc,
+                        to_city=target_code,
                         depart_date=date,
-                        price=best["price"],
-                        airline=best["airline"],
-                        flight_no=best["flight_no"],
-                        depart_time=best["depart_time"],
-                        arrive_time=best["arrive_time"],
+                        price=best_overall["price"],
+                        airline=best_overall["airline"],
+                        flight_no=flt_desc,
+                        depart_time=best_overall["depart_time"],
+                        arrive_time=best_overall["arrive_time"],
+                        extra=best_ap,
                     )
                 )
-                self.logger.info(
-                    "[gflights] %s->%s %s 最低含税 ¥%.0f (%s %s %s->%s)",
-                    fc, tc, date, best["price"], best["airline"],
-                    best["flight_no"], best["depart_time"], best["arrive_time"],
-                )
-            except Exception as e:
-                self.logger.warning("[gflights] %s->%s %s 查询异常: %s", fc, tc, date, e)
-            self._sleep()
 
+        if results:
+            cheapest = min(results, key=lambda r: r.price)
+            self.logger.info(
+                "[gflights] %s(%s)->%s(%s) 扫完 %d/%d 天，最低 %s ¥%.0f (%s %s)",
+                route.from_name, fc, route.to_name, target_code,
+                len(results), len(route.dates),
+                cheapest.depart_date, cheapest.price, cheapest.airline, cheapest.flight_no,
+            )
+        else:
+            self.logger.warning(
+                "[gflights] %s(%s)->%s(%s) 本片 %d 天均暂无直联报价",
+                route.from_name, fc, route.to_name, target_code, len(route.dates),
+            )
         return results
