@@ -1,6 +1,6 @@
-"""低价提醒 + 微信推送（带去抖）"""
+"""低价提醒 + 微信推送（支持单航线提醒与多航线 90 天防刷屏汇总推送）。"""
 import logging
-from typing import List, Optional
+from typing import Dict, List, Optional
 
 from .models import FlightPrice, Route
 
@@ -8,190 +8,143 @@ from .models import FlightPrice, Route
 class Alerter:
     def __init__(self, logger: logging.Logger, notifier=None, storage=None,
                  push_drop_min: float = 30, push_rise_min: float = 50):
-        """
-        notifier:        推送器（None 表示不推送）
-        storage:         用于读写 alert_state（去抖）
-        push_drop_min:   触发"再次推送"的最小降幅(¥)
-        push_rise_min:   触发"再次推送"的最小涨幅(¥)
-        """
         self.logger = logger
         self.notifier = notifier
         self.storage = storage
         self.push_drop_min = push_drop_min
         self.push_rise_min = push_rise_min
 
+    # ---------- 批量矩阵防刷屏汇总推送 ----------
+    def check_and_alert_batch(self, routes: List[Route], prices_by_key: Dict[str, List[FlightPrice]]):
+        """将本轮所有破阈值的航线聚合为 1 条精华微信推送，避免 90 天多日期刷屏。"""
+        triggered_items = []
+
+        for route in routes:
+            rkey = f"{route.from_code}-{route.to_code}"
+            prices = prices_by_key.get(rkey) or []
+            if not prices:
+                continue
+
+            best_cur = min(prices, key=lambda x: x.price)
+            self.logger.info(
+                "[矩阵汇总] %s→%s 本轮最低 %s ¥%.0f (%s %s)",
+                route.from_name, route.to_name, best_cur.depart_date,
+                best_cur.price, best_cur.airline, best_cur.flight_no,
+            )
+
+            if not route.alert_threshold or route.alert_threshold <= 0:
+                continue
+
+            hits = sorted(
+                [p for p in prices if p.price <= route.alert_threshold],
+                key=lambda x: (x.price, x.depart_date),
+            )
+            if not hits:
+                continue
+
+            # 按日期去重保留每天最低
+            by_date: Dict[str, FlightPrice] = {}
+            for h in hits:
+                if h.depart_date not in by_date or h.price < by_date[h.depart_date].price:
+                    by_date[h.depart_date] = h
+            unique_hits = sorted(by_date.values(), key=lambda x: (x.price, x.depart_date))
+            best_hit = unique_hits[0]
+
+            state_key = f"matrix-{route.from_code}-{route.to_code}"
+            last = self.storage.get_alert_state(state_key) if self.storage else None
+            should_push, reason = self._should_push_matrix(best_hit.price, last)
+
+            self.logger.warning(
+                "[低价命中] %s→%s 最低 %s ¥%.0f (共%d天≤阈值¥%.0f, 上次推送¥%s) -> %s",
+                route.from_name, route.to_name, best_hit.depart_date, best_hit.price,
+                len(unique_hits), route.alert_threshold,
+                f"{last:.0f}" if last else "-",
+                "加入汇总推送" if should_push else f"跳过({reason})",
+            )
+
+            if should_push:
+                triggered_items.append((route, best_hit, unique_hits, last, state_key))
+
+        if not triggered_items or not self.notifier:
+            return
+
+        # 按最低价从低到高排序，合成 1 条微信消息
+        triggered_items.sort(key=lambda item: item[1].price)
+        top_route, top_p, _, _, _ = triggered_items[0]
+        title = (
+            f"✈️ 发现{len(triggered_items)}条低价航线！最低 "
+            f"{top_route.from_name}→{top_route.to_name} ¥{top_p.price:.0f}"
+        )
+
+        lines = [
+            "## 🎯 90天单程低价机票快报",
+            "",
+            f"本轮共扫描命中 **{len(triggered_items)}** 条低于目标价的航线（按含税最低价排序）：",
+            "",
+        ]
+        for idx, (route, best_p, all_hits, last, _) in enumerate(triggered_items, 1):
+            diff_tag = f"（较上次再降 ¥{last - best_p.price:.0f}）" if (last and best_p.price < last) else ""
+            ap_code = (best_p.extra or route.to_code).upper()
+            gf_url = self._build_view_url(route, best_p.depart_date, best_p.platform, ap_code)
+            ctrip_url = (
+                f"https://flights.ctrip.com/online/list/oneway-{route.from_code.lower()}-{ap_code.lower()}"
+                f"?depdate={best_p.depart_date}&cabin=y_s&adult=1"
+            )
+            others = [
+                f"`{h.depart_date[5:]}`(¥{h.price:.0f})"
+                for h in all_hits[1:6]
+            ]
+            others_str = "、".join(others) if others else "仅此一天"
+
+            lines.extend([
+                f"### {idx}. {route.from_name}（{route.from_code}）→ {route.to_name}（{ap_code}）：**¥{best_p.price:.0f}** {diff_tag}",
+                f"- **最便宜日期**：`{best_p.depart_date}` · {best_p.airline} {best_p.flight_no} ({best_p.depart_time}→{best_p.arrive_time})",
+                f"- **目标阈值**：¥{route.alert_threshold:.0f} · **其余好价日**：{others_str}",
+                f"- [👉 Google机票实价]({gf_url}) · [👉 携程单程直达]({ctrip_url})",
+                "",
+            ])
+
+        lines.append("---")
+        lines.append("📊 [点击打开全矩阵 90 天比价大盘](https://lisanchuan1014-ctrl.github.io/bali-flight-monitor/data/report.html)")
+
+        ok = self.notifier.send(title, "\n".join(lines))
+        if ok and self.storage:
+            for _, best_p, _, _, state_key in triggered_items:
+                self.storage.set_alert_state(state_key, best_p.price)
+
+    def _should_push_matrix(self, cur: float, last: Optional[float]):
+        if last is None:
+            return True, "首次破阈值"
+        diff = cur - last
+        if diff <= -self.push_drop_min:
+            return True, f"再创新低降¥{-diff:.0f}"
+        return False, f"未创新低(当前¥{cur:.0f} vs 已推¥{last:.0f})"
+
+    # ---------- 保留原有单航线兼容逻辑 ----------
     def check_and_alert(self, route: Route, prices: List[FlightPrice]):
         if not prices:
             return
-        # 控制台/日志：三平台对比 + 多日期对比
-        self._compare_platforms(route, prices)
-        self._compare_dates(route, prices)
+        rkey = f"{route.from_code}-{route.to_code}"
+        self.check_and_alert_batch([route], {rkey: prices})
 
-        # 低价阈值提醒
-        if route.alert_threshold and route.alert_threshold > 0:
-            self._handle_threshold(route, prices)
-
-    # ---------- 控制台对比 ----------
-    def _compare_platforms(self, route: Route, prices: List[FlightPrice]):
-        by_date = {}
-        for p in prices:
-            by_date.setdefault(p.depart_date, []).append(p)
-        for date, lst in sorted(by_date.items()):
-            lst = sorted(lst, key=lambda x: x.price)
-            best = lst[0]
-            line = " | ".join(f"{p.platform}: ¥{p.price:.0f}" for p in lst)
-            self.logger.info(
-                "[对比] %s->%s %s 最低=%s ¥%.0f  (%s)",
-                route.from_name, route.to_name, date,
-                best.platform, best.price, line,
-            )
-
-    def _compare_dates(self, route: Route, prices: List[FlightPrice]):
-        if len(route.dates) <= 1:
-            return
-        best_by_date = {}
-        for p in prices:
-            cur = best_by_date.get(p.depart_date)
-            if cur is None or p.price < cur.price:
-                best_by_date[p.depart_date] = p
-        ordered = sorted(best_by_date.items(), key=lambda kv: kv[1].price)
-        if not ordered:
-            return
-        cheapest_date, cheapest_p = ordered[0]
-        self.logger.info(
-            "[多日期] %s->%s 最便宜日期=%s ¥%.0f (%s)",
-            route.from_name, route.to_name, cheapest_date,
-            cheapest_p.price, cheapest_p.platform,
-        )
-
-    # ---------- 阈值提醒 + 推送 ----------
-    def _handle_threshold(self, route: Route, prices: List[FlightPrice]):
-        # 按日期取最低
-        best_by_date = {}
-        for p in prices:
-            cur = best_by_date.get(p.depart_date)
-            if cur is None or p.price < cur.price:
-                best_by_date[p.depart_date] = p
-
-        for date, bp in sorted(best_by_date.items()):
-            route_key = f"{route.from_code}-{route.to_code}-{date}"
-
-            if bp.price > route.alert_threshold:
-                # 涨出阈值：清除去抖状态，下次跌破按"首次"重新推
-                if self.storage:
-                    self.storage.clear_alert_state(route_key)
-                continue
-
-            last = self.storage.get_alert_state(route_key) if self.storage else None
-            should_push, reason = self._should_push(bp.price, last)
-
-            # 控制台始终打印当前命中低价的状态
-            self.logger.warning(
-                "[低价] %s->%s %s ¥%.0f (阈值¥%.0f, 上次推送¥%s) -> %s",
-                route.from_name, route.to_name, date,
-                bp.price, route.alert_threshold,
-                f"{last:.0f}" if last else "-",
-                "推送" if should_push else f"跳过({reason})",
-            )
-
-            if should_push and self.notifier:
-                ok = self._push(route, date, bp, last)
-                if ok and self.storage:
-                    self.storage.set_alert_state(route_key, bp.price)
-
-    def _should_push(self, cur: float, last: Optional[float]):
-        if last is None:
-            return True, "首次"
-        diff = cur - last
-        if diff <= -self.push_drop_min:
-            return True, f"降¥{-diff:.0f}"
-        if diff >= self.push_rise_min:
-            return True, f"涨¥{diff:.0f}"
-        return False, f"波动¥{diff:+.0f}(<阈值)"
-
-    def _push(self, route: Route, date: str, p: FlightPrice,
-              last: Optional[float]) -> bool:
-        diff_txt = ""
-        emoji = "✈️"
-        if last is not None:
-            diff = p.price - last
-            if diff <= 0:
-                emoji = "📉"
-                diff_txt = f"（较上次降 ¥{-diff:.0f}）"
-            else:
-                emoji = "📈"
-                diff_txt = f"（较上次涨 ¥{diff:.0f}）"
-
-        title = (f"{emoji} {route.from_name}→{route.to_name} {date} "
-                 f"¥{p.price:.0f}{diff_txt}")
-
-        # markdown 详细
-        view_url = self._build_view_url(route, date, p.platform)
-        desp = (
-            f"## 机票低价提醒\n\n"
-            f"- **航线**：{route.from_name}（{route.from_code}） → "
-            f"{route.to_name}（{route.to_code}）\n"
-            f"- **日期**：{date}\n"
-            f"- **当前最低价**：**¥{p.price:.0f}**\n"
-            f"- **设定阈值**：¥{route.alert_threshold:.0f}\n"
-            f"- **来源**：{p.platform}\n"
-            f"- **抓取时间**：{p.fetched_at}\n"
-        )
-        if last is not None:
-            desp += f"- **上次推送价**：¥{last:.0f}\n"
-        if p.airline or p.flight_no:
-            desp += f"- **推荐航班**：{p.airline} {p.flight_no} ({p.depart_time} → {p.arrive_time})\n"
-        ctrip_intl_url = (
-            f"https://flights.ctrip.com/online/list/oneway-{route.from_code.lower()}-{route.to_code.lower()}"
-            f"?depdate={date}&cabin=y_s&adult=1"
-        )
-        desp += (
-            f"\n[👉 在 {p.platform} 查看详情]({view_url})"
-            f" · [👉 打开携程直达比价]({ctrip_intl_url})\n"
-        )
-        return self.notifier.send(title, desp)
-
-    def _build_view_url(self, route: Route, date: str, platform: str) -> str:
+    def _build_view_url(self, route: Route, date: str, platform: str, ap_override: str = "") -> str:
+        to_ap = ap_override or route.to_code
         if platform == "gflights":
             return (
                 f"https://www.google.com/travel/flights?q=Flights+from+{route.from_code}"
-                f"+to+{route.to_code}+on+{date}&curr=CNY&hl=zh-CN"
+                f"+to+{to_ap}+on+{date}&curr=CNY&hl=zh-CN"
             )
         if platform == "ctrip_intl":
             return (
-                f"https://flights.ctrip.com/online/list/oneway-{route.from_code.lower()}-{route.to_code.lower()}"
+                f"https://flights.ctrip.com/online/list/oneway-{route.from_code.lower()}-{to_ap.lower()}"
                 f"?depdate={date}&cabin=y_s&adult=1"
             )
         if platform == "ctrip":
             return (
                 "https://m.ctrip.com/html5/flight/taro/first?from=inner"
-                "&tripType=ONE_WAY"
-                f"&dcity={route.from_code}&acity={route.to_code}&ddate={date}"
+                f"&tripType=ONE_WAY&dcity={route.from_code}&acity={to_ap}&ddate={date}"
             )
-        if platform == "tongcheng":
-            return (
-                "https://m.ly.com/ft/touch/book1"
-                f"?date={date}&an=1&cn=0&baby=0"
-                f"&fromcitycode={route.from_code}&fromCode={route.from_code}"
-                f"&tocitycode={route.to_code}&toCode={route.to_code}"
-                "&cabin=0&platcode=518&frompage=HOME"
-            )
-        if platform == "qunar":
-            return (
-                "https://touch.qunar.com/ncs/page/flightlist"
-                f"?depCity={route.from_name}&arrCity={route.to_name}"
-                f"&goDate={date}&from=touch_index_search"
-                "&child=0&baby=0&cabinType=0"
-            )
-        if platform == "tuniu":
-            return (
-                "https://m.tuniu.com/flight/domestic/new/"
-                f"{route.from_code}_{route.to_code}_OW_1_0_0"
-                f"?deptDate={date}&isGo=0"
-            )
-        # fliggy 默认走飞猪 H5
         return (
-            "https://outfliggys.m.taobao.com/app/trip/rx-flight-eco/pages/listing"
-            f"?depCityCode={route.from_code}&arrCityCode={route.to_code}"
-            f"&leaveDate={date}&adultPassengerNum=1&searchType=1"
+            f"https://flights.ctrip.com/online/list/oneway-{route.from_code.lower()}-{to_ap.lower()}"
+            f"?depdate={date}&cabin=y_s&adult=1"
         )
