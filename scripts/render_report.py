@@ -1,217 +1,278 @@
-"""GitHub Actions 专用版报告渲染器：读取 docs/data/latest.json（含 trend），输出 docs/data/report.html。"""
+"""渲染 90 天「多出发地 × 多目的地」二维交叉比价矩阵与排行榜大盘 HTML。"""
 import argparse
 import html as html_mod
 import json
 import sys
 import traceback
-from datetime import datetime
 from pathlib import Path
-from string import Template
-
-PLATFORM_NAMES  = {"fliggy":"飞猪","tuniu":"途牛","ctrip":"携程","ctrip_intl":"携程国际","gflights":"Google机票","qunar":"去哪儿","tongcheng":"同程"}
-PLATFORM_COLORS = {"fliggy":"#FF6B00","tuniu":"#00A651","ctrip":"#0086F6","ctrip_intl":"#0284C7","gflights":"#EA4335","qunar":"#FF4500","tongcheng":"#7C3AED"}
 
 CSS = """
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
-:root{--bg:#f0f2f7;--card:#fff;--border:#e8eaef;--text:#1a1d29;--sub:#6b7280;
-  --accent:#2563eb;--red:#dc2626;--orange:#d97706;--radius:16px;--shadow:0 2px 12px rgba(0,0,0,.07)}
-body{font-family:-apple-system,"PingFang SC","Helvetica Neue",sans-serif;background:var(--bg);color:var(--text)}
-.page{max-width:980px;margin:0 auto;padding:28px 16px 60px}
-.hero{background:linear-gradient(135deg,#1e3a8a 0%,#2563eb 60%,#60a5fa 100%);
-  border-radius:var(--radius);padding:32px 36px;margin-bottom:20px;position:relative;overflow:hidden}
-.hero::after{content:'✈';position:absolute;right:28px;top:50%;transform:translateY(-50%);
-  font-size:72px;opacity:.12;pointer-events:none}
-.hero h1{color:#fff;font-size:22px;font-weight:700;margin-bottom:6px}
-.hero .sub{color:rgba(255,255,255,.75);font-size:13px}
-.card{background:var(--card);border-radius:var(--radius);padding:22px 24px;
-  margin-bottom:18px;box-shadow:var(--shadow)}
-.card-title{font-size:14px;font-weight:600;color:var(--sub);text-transform:uppercase;
-  letter-spacing:.05em;margin-bottom:16px;display:flex;align-items:center;gap:8px}
-.card-title::before{content:'';display:inline-block;width:3px;height:15px;
-  background:var(--accent);border-radius:2px}
-.table-wrap{overflow-x:auto;border-radius:8px}
-table{width:100%;border-collapse:collapse;font-size:14px;min-width:520px}
-th{padding:10px 8px;text-align:center;background:#f8f9fc;color:var(--sub);
-  font-weight:500;font-size:12px;border-bottom:2px solid var(--border)}
-th:first-child{text-align:left}
-td{padding:12px 8px;text-align:center;border-bottom:1px solid #f3f4f8;vertical-align:middle}
-td:first-child{text-align:left}
+:root{
+  --bg:#f3f5fa;--card:#ffffff;--border:#e5e7eb;--text:#111827;--sub:#6b7280;
+  --accent:#2563eb;--red:#dc2626;--green:#059669;--green-bg:#ecfdf5;
+  --win-bg:#fef2f2;--radius:16px;--shadow:0 4px 16px rgba(15,23,42,.06)
+}
+body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--text);line-height:1.5}
+.page{max-width:1180px;margin:0 auto;padding:24px 16px 64px}
+.hero{background:linear-gradient(135deg,#0f172a 0%,#1e40af 55%,#3b82f6 100%);
+  border-radius:var(--radius);padding:28px 32px;margin-bottom:22px;color:#fff;position:relative;overflow:hidden}
+.hero::after{content:'✈️';position:absolute;right:26px;top:50%;transform:translateY(-50%);font-size:68px;opacity:.14;pointer-events:none}
+.hero h1{font-size:22px;font-weight:800;margin-bottom:6px;letter-spacing:.01em}
+.hero .sub{color:rgba(255,255,255,.82);font-size:13px;display:flex;flex-wrap:wrap;gap:14px}
+.pill{background:rgba(255,255,255,.16);padding:2px 10px;border-radius:99px;font-size:12px}
+
+.sec-title{font-size:15px;font-weight:700;color:#1e293b;margin-bottom:14px;display:flex;align-items:center;gap:8px}
+.sec-title::before{content:'';width:4px;height:16px;background:var(--accent);border-radius:2px;display:inline-block}
+
+.lb-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px;margin-bottom:22px}
+.lb-card{background:var(--card);border-radius:14px;padding:16px;box-shadow:var(--shadow);border:1.5px solid transparent;display:flex;flex-direction:column;justify-content:space-between;transition:transform .15s}
+.lb-card:hover{transform:translateY(-2px)}
+.lb-card.deal{border-color:#34d399;background:linear-gradient(180deg,#ffffff 0%,#f0fdf4 100%)}
+.lb-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.lb-dest{font-size:16px;font-weight:800}
+.lb-code{font-size:11px;color:var(--sub);font-weight:600;background:#f1f5f9;padding:1px 6px;border-radius:4px}
+.lb-price{font-size:26px;font-weight:900;color:var(--red);margin:4px 0}
+.lb-meta{font-size:12px;color:var(--sub);margin-bottom:10px}
+.lb-badge{display:inline-block;font-size:11px;font-weight:700;color:var(--green);background:var(--green-bg);padding:1px 7px;border-radius:5px;margin-bottom:6px}
+.lb-links{display:flex;gap:6px;margin-top:auto}
+.btn-xs{flex:1;text-align:center;text-decoration:none;font-size:11px;font-weight:600;padding:5px 6px;border-radius:6px;transition:opacity .15s}
+.btn-xs:hover{opacity:.85}
+.btn-ctrip{background:#eff6ff;color:#1d4ed8}
+.btn-gf{background:#f1f5f9;color:#334155}
+
+.card{background:var(--card);border-radius:var(--radius);padding:22px;margin-bottom:20px;box-shadow:var(--shadow)}
+.hint{font-size:12px;color:var(--sub);margin-bottom:12px}
+.table-wrap{overflow-x:auto;border-radius:10px;border:1px solid var(--border)}
+table{width:100%;border-collapse:collapse;font-size:13px;min-width:740px}
+th{padding:11px 10px;background:#f8fafc;color:#475569;font-weight:700;border-bottom:2px solid var(--border);text-align:center}
+th.row-hd{text-align:left;position:sticky;left:0;background:#f8fafc;z-index:2}
+td{padding:10px 8px;border-bottom:1px solid #f1f5f9;text-align:center;vertical-align:middle}
+td.row-hd{text-align:left;font-weight:700;background:#fff;position:sticky;left:0;z-index:1;border-right:1px solid #f1f5f9;white-space:nowrap}
 tr:last-child td{border-bottom:none}
-.na{color:#ccc}.best{color:var(--red);font-weight:800;font-size:16px}
-.tag-d{display:inline-block;padding:2px 7px;border-radius:5px;font-size:11px;
-  font-weight:600;background:#dbeafe;color:#1d4ed8}
-.tag-r{display:inline-block;padding:2px 7px;border-radius:5px;font-size:11px;
-  font-weight:600;background:#d1fae5;color:#065f46}
-.badge{display:inline-block;padding:2px 7px;border-radius:4px;font-size:10px;font-weight:600;color:#fff;margin-top:3px}
-.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px;vertical-align:middle}
-.time{font-size:12px;color:var(--sub);line-height:1.6}
-.total{background:linear-gradient(90deg,#fff7ed,#fef3c7);border:1.5px solid #fde68a;
-  border-radius:10px;padding:14px 18px;margin-top:14px;display:flex;align-items:center;flex-wrap:wrap;gap:12px}
-.total-lbl{font-size:13px;color:var(--orange)}
-.total-p{font-size:26px;font-weight:800;color:var(--red)}
-.total-sub{font-size:12px;color:var(--sub)}
-.trend-tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
-.ttab{padding:6px 13px;border-radius:7px;font-size:13px;font-weight:500;cursor:pointer;
-  border:1.5px solid var(--border);background:#f8f9fc;color:var(--sub);transition:all .15s}
-.ttab.active{background:var(--accent);color:#fff;border-color:var(--accent)}
-.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--sub);margin-bottom:10px}
-.legend-item{display:flex;align-items:center;gap:5px}
-.lline{width:20px;height:3px;border-radius:2px;display:inline-block}
-canvas{width:100%;border-radius:8px;background:#fafbff;display:block}
-.nodata{text-align:center;padding:40px;color:var(--sub);font-size:13px}
-.footer{text-align:center;color:#b0b7c3;font-size:12px;padding:20px 0 0}
-"""
 
-JS_TPL = r"""
-const TD=$TREND_DATA;const CM=$COLOR_MAP;const NM=$NAME_MAP;
-var allDates=Object.keys(TD).sort(),idx=0;
-var cv=document.getElementById('cv'),nd=document.getElementById('nd'),ctx=cv?cv.getContext('2d'):null;
-function tabs(){var el=document.getElementById('tabs');if(!el)return;el.innerHTML='';
-  allDates.forEach(function(d,i){var b=document.createElement('button');
-    b.className='ttab'+(i===idx?' active':'');b.textContent=d;
-    b.onclick=function(){idx=i;tabs();draw(d)};el.appendChild(b)})}
-function draw(date){if(!ctx)return;var dd=TD[date]||{};
-  var ps=Object.keys(dd).filter(function(p){return dd[p]&&dd[p].length>0});
-  if(!ps.length){cv.style.display='none';nd.style.display='block';legend([]);return}
-  cv.style.display='block';nd.style.display='none';
-  var DPR=window.devicePixelRatio||1,W=cv.parentElement.offsetWidth||760,H=250;
-  cv.width=W*DPR;cv.height=H*DPR;cv.style.width=W+'px';cv.style.height=H+'px';
-  ctx.setTransform(DPR,0,0,DPR,0,0);ctx.clearRect(0,0,W,H);
-  var PL=66,PR=20,PT=22,PB=50,pw=W-PL-PR,ph=H-PT-PB;
-  var allTs=[],allV=[];ps.forEach(function(p){(dd[p]||[]).forEach(function(pt){allTs.push(pt.t);allV.push(pt.v)})});
-  var tsU=allTs.filter(function(v,i,a){return a.indexOf(v)===i}).sort();
-  var mn=Math.min.apply(null,allV),mx=Math.max.apply(null,allV),sp=mx-mn||1;
-  var t0=new Date(tsU[0]).getTime(),tN=new Date(tsU[tsU.length-1]).getTime(),tSp=tN-t0||1;
-  function tx(ts){return PL+pw*(new Date(ts).getTime()-t0)/tSp}
-  function ty(v){return PT+ph*(1-(v-mn)/sp)}
-  ctx.strokeStyle='#eef0f5';ctx.lineWidth=1;
-  for(var g=0;g<=4;g++){var gy=PT+ph*(g/4);ctx.beginPath();ctx.moveTo(PL,gy);ctx.lineTo(W-PR,gy);ctx.stroke();
-    ctx.fillStyle='#9ca3af';ctx.font='11px system-ui';ctx.textAlign='right';
-    ctx.fillText('¥'+(mx-sp*(g/4)).toFixed(0),PL-8,gy+4)}
-  ctx.fillStyle='#9ca3af';ctx.textAlign='center';ctx.font='10px system-ui';
-  var sl=Math.max(1,Math.floor(tsU.length/7));
-  tsU.forEach(function(ts,i){if(i%sl!==0&&i!==tsU.length-1)return;ctx.fillText(ts.slice(5,16),tx(ts),H-8)});
-  ps.forEach(function(p){var pts=dd[p];if(!pts||!pts.length)return;var c=CM[p]||'#888';
-    ctx.strokeStyle=c;ctx.lineWidth=2.5;ctx.lineJoin='round';ctx.lineCap='round';ctx.beginPath();
-    pts.forEach(function(pt,i){var x=tx(pt.t),y=ty(pt.v);i?ctx.lineTo(x,y):ctx.moveTo(x,y)});ctx.stroke();
-    pts.forEach(function(pt){ctx.beginPath();ctx.arc(tx(pt.t),ty(pt.v),4,0,Math.PI*2);
-      ctx.fillStyle=c;ctx.fill();ctx.beginPath();ctx.arc(tx(pt.t),ty(pt.v),2,0,Math.PI*2);
-      ctx.fillStyle='#fff';ctx.fill()});
-    var last=pts[pts.length-1];ctx.fillStyle=c;ctx.font='bold 12px system-ui';
-    ctx.textAlign='left';ctx.fillText('¥'+last.v.toFixed(0),tx(last.t)+8,ty(last.v)-6)});
-  legend(ps)}
-function legend(ps){var el=document.getElementById('lg');if(!el)return;
-  el.innerHTML=ps.map(function(p){return'<div class="legend-item"><span class="lline" style="background:'+(CM[p]||'#888')+'"></span><span>'+(NM[p]||p)+'</span></div>'}).join('')}
-if(allDates.length){tabs();draw(allDates[0])}else{if(nd)nd.style.display='block';if(cv)cv.style.display='none'}
-window.addEventListener('resize',function(){if(allDates.length)draw(allDates[idx])});
+.mcell{display:block;text-decoration:none;color:inherit;padding:6px 4px;border-radius:8px;transition:background .15s}
+.mcell:hover{background:#eff6ff}
+.mcell.deal{background:var(--green-bg)}
+.mcell.win{background:var(--win-bg);outline:1.5px solid #fca5a5}
+.mp{font-size:16px;font-weight:800;color:#1e293b}
+.mcell.deal .mp{color:var(--green)}
+.mcell.win .mp{color:var(--red);font-size:17px}
+.md{font-size:11px;color:var(--sub);margin-top:2px}
+.wtag{display:inline-block;font-size:10px;font-weight:700;background:#dc2626;color:#fff;padding:0 5px;border-radius:4px;margin-left:3px;vertical-align:text-top}
+.dtag{display:inline-block;font-size:10px;font-weight:700;background:#059669;color:#fff;padding:0 5px;border-radius:4px;margin-left:3px;vertical-align:text-top}
+.na{color:#cbd5e1;font-size:13px}
+
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.tab{padding:7px 14px;border-radius:8px;border:1.5px solid var(--border);background:#f8fafc;color:#475569;font-size:13px;font-weight:600;cursor:pointer}
+.tab.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+.footer{text-align:center;color:#94a3b8;font-size:12px;margin-top:24px}
 """
 
 
-def e(s):
-    return html_mod.escape(str(s))
+def e(s) -> str:
+    return html_mod.escape(str(s or ""))
 
 
-def render(q, summary, trend):
-    fn, fc = q["from"]["name"], q["from"]["code"]
-    tn, tc = q["to"]["name"],   q["to"]["code"]
-    platforms = q["platforms"]
-    platform_desc = "、".join(PLATFORM_NAMES.get(p, p) for p in platforms)
+def render_html(data: dict) -> str:
+    meta = data["meta"]
+    origins = data["origins"]
+    dests = data["destinations"]
+    lb = data["leaderboard"]
+    grid = data["matrix_grid"]
+    details = data["details_by_dest"]
 
-    # 列头
-    def th(p):
-        c = PLATFORM_COLORS.get(p, "#888")
-        n = PLATFORM_NAMES.get(p, p)
-        return f"<th><span class='dot' style='background:{c}'></span>{e(n)}</th>"
-    ths = "".join(th(p) for p in platforms)
-
-    # 表体
-    rows_html = []
-    for s in summary:
-        is_r = s["from"] == tc
-        cells = ""
-        for p in platforms:
-            pr = s["per_platform"].get(p)
-            if pr is None:
-                cells += "<td class='na'>—</td>"
-            elif pr == s["min_price"]:
-                cells += f"<td class='best'>¥{pr:.0f}</td>"
-            else:
-                cells += f"<td>¥{pr:.0f}</td>"
-        bc = PLATFORM_COLORS.get(s["best_platform"], "#888")
-        bn = PLATFORM_NAMES.get(s["best_platform"], s["best_platform"])
-        rows_html.append(
-            f"<tr>"
-            f"<td><span class='{'tag-r' if is_r else 'tag-d'}'>{'回程' if is_r else '去程'}</span> "
-            f"<b>{e(s['from'])}→{e(s['to'])}</b> {e(s['date'])}</td>"
-            f"{cells}"
-            f"<td class='best'>¥{s['min_price']:.0f}</td>"
-            f"<td>{e(s['best_flight'])}<br><span class='badge' style='background:{bc}'>{e(bn)}</span></td>"
-            f"<td class='time'>{e(s['best_depart_time'])}<br>→ {e(s['best_arrive_time'])}</td>"
-            f"</tr>"
-        )
-
-    # 往返合计（取任意城市去程最低 + 任意城市回程最低，兼容缺口程）
-    ob = [s for s in summary if s["to"] == tc]
-    ib = [s for s in summary if s["from"] == tc]
-    total_html = ""
-    if ob and ib:
-        bo = min(ob, key=lambda s: s["min_price"])
-        bi = min(ib, key=lambda s: s["min_price"])
-        tot = bo["min_price"] + bi["min_price"]
-        total_html = (
-            f"<div class='total'>"
-            f"<span class='total-lbl'>全口岸组合最低往返（含异地缺口程）</span>"
-            f"<span class='total-p'>¥{tot:.0f}</span>"
-            f"<span class='total-sub'>去程 {e(bo['from'])}→{e(bo['to'])} ({e(bo['date'])}) ¥{bo['min_price']:.0f} "
-            f"＋ 回程 {e(bi['from'])}→{e(bi['to'])} ({e(bi['date'])}) ¥{bi['min_price']:.0f}</span>"
+    # 1. 顶部排行榜卡片
+    lb_cards = []
+    for item in sorted(lb, key=lambda x: (x["min_price"] is None, x["min_price"] or 999999)):
+        if item.get("min_price") is None:
+            lb_cards.append(
+                f"<div class='lb-card'>"
+                f"<div class='lb-top'><span class='lb-dest'>{e(item['to_name'])}</span><span class='lb-code'>{e(item['to'])}</span></div>"
+                f"<div class='lb-price na'>待放舱</div>"
+                f"<div class='lb-meta'>目标 ≤ ¥{item['threshold']:.0f}</div>"
+                f"</div>"
+            )
+            continue
+        deal_cls = " deal" if item.get("below_threshold") else ""
+        badge = f"<div class='lb-badge'>🔥 已破目标价 ≤¥{item['threshold']:.0f}</div>" if item.get("below_threshold") else f"<div class='lb-meta' style='margin-bottom:4px'>目标阈值: ¥{item['threshold']:.0f}</div>"
+        lb_cards.append(
+            f"<div class='lb-card{deal_cls}'>"
+            f"<div>"
+            f"<div class='lb-top'><span class='lb-dest'>{e(item['to_name'])}</span><span class='lb-code'>{e(item['to'])}</span></div>"
+            f"<div class='lb-price'>¥{item['min_price']:.0f}</div>"
+            f"{badge}"
+            f"<div class='lb-meta'><b>{e(item['best_from_name'])}</b>出发 · {e(item['best_date'])}<br>{e(item['airline'])} {e(item['flight_no'])}</div>"
+            f"</div>"
+            f"<div class='lb-links'>"
+            f"<a class='btn-xs btn-ctrip' href='{e(item['ctrip_url'])}' target='_blank' rel='noopener'>携程订票</a>"
+            f"<a class='btn-xs btn-gf' href='{e(item['gflights_url'])}' target='_blank' rel='noopener'>Google实价</a>"
+            f"</div>"
             f"</div>"
         )
 
-    # trend 过滤到本次航线日期
-    all_keys = sorted({f"{s['from']}→{s['to']} {s['date']}" for s in summary})
-    trend_filtered = {k: trend.get(k, {}) for k in all_keys}
-    all_plat = sorted({p for d in trend_filtered.values() for p in d})
-    cm = {p: PLATFORM_COLORS.get(p, "#888") for p in all_plat}
-    nm = {p: PLATFORM_NAMES.get(p, p) for p in all_plat}
+    # 找每一列（目的地）的全列最低价以高亮最优出发城市
+    col_min: dict[str, float] = {}
+    for d in dests:
+        dc = d["code"]
+        vals = [
+            grid.get(o["code"], {}).get(dc, {}).get("min_price")
+            for o in origins
+        ]
+        vals = [v for v in vals if v is not None]
+        if vals:
+            col_min[dc] = min(vals)
 
-    js = Template(JS_TPL).substitute(
-        TREND_DATA=json.dumps(trend_filtered, ensure_ascii=False),
-        COLOR_MAP=json.dumps(cm, ensure_ascii=False),
-        NAME_MAP=json.dumps(nm, ensure_ascii=False),
+    # 2. 二维交叉矩阵表
+    th_cols = "".join(
+        f"<th>{e(d['name'])}<br><span style='font-weight:400;font-size:11px;color:#64748b'>{e(d['code'])} · 阈值¥{d['threshold']:.0f}</span></th>"
+        for d in dests
     )
+    matrix_rows = []
+    for o in origins:
+        oc, oname = o["code"], o["name"]
+        tds = [f"<td class='row-hd'>{e(oname)} <span style='color:#94a3b8;font-weight:500;font-size:11px'>{e(oc)}</span></td>"]
+        for d in dests:
+            dc = d["code"]
+            cell = grid.get(oc, {}).get(dc)
+            if not cell:
+                tds.append("<td class='na'>—</td>")
+                continue
+            p = cell["min_price"]
+            is_win = (dc in col_min and p == col_min[dc])
+            is_deal = cell.get("below_threshold", False)
+            cls = "mcell win" if is_win else ("mcell deal" if is_deal else "mcell")
+            tag = "<span class='wtag'>最低</span>" if is_win else ("<span class='dtag'>好价</span>" if is_deal else "")
+            short_date = cell["best_date"][5:]
+            al_short = (cell["airline"] or "").split("/")[0][:6]
+            tds.append(
+                f"<td>"
+                f"<a class='{cls}' href='{e(cell['ctrip_url'])}' target='_blank' rel='noopener' "
+                f"title='点击跳转携程预订 {e(oname)}→{e(d[\"name\"])} {e(cell[\"best_date\"])}'>"
+                f"<div class='mp'>¥{p:.0f}{tag}</div>"
+                f"<div class='md'>{e(short_date)} · {e(al_short)} {e(cell['flight_no'])}</div>"
+                f"</a>"
+                f"</td>"
+            )
+        matrix_rows.append("<tr>" + "".join(tds) + "</tr>")
+
+    # 3. 底部按目的地切换的前45条低价日期明细 JS
+    details_json = json.dumps(details, ensure_ascii=False)
+    dests_json = json.dumps(dests, ensure_ascii=False)
+
+    js = f"""
+const DETAILS = {details_json};
+const DESTS = {dests_json};
+let curDest = DESTS.length ? DESTS[0].code : '';
+
+function esc(s) {{
+  return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}}
+
+function renderTabs() {{
+  const box = document.getElementById('dtabs');
+  box.innerHTML = DESTS.map(d => {{
+    const cnt = (DETAILS[d.code] || []).length;
+    const cls = d.code === curDest ? 'tab active' : 'tab';
+    return `<button class="${{cls}}" onclick="pickDest('${{d.code}}')">${{esc(d.name)}} (${{d.code}}) · ${{cnt}}条</button>`;
+  }}).join('');
+}}
+
+function renderDetailTable() {{
+  const tbody = document.getElementById('dtbody');
+  const rows = DETAILS[curDest] || [];
+  if (!rows.length) {{
+    tbody.innerHTML = `<tr><td colspan="6" class="na" style="padding:28px">当前分片暂无报价，等待下一轮自动扫描补充</td></tr>`;
+    return;
+  }}
+  tbody.innerHTML = rows.map(r => {{
+    const badge = r.below_threshold ? `<span class="dtag">破阈值</span>` : '';
+    return `<tr>
+      <td style="text-align:left;font-weight:700">${{esc(r.from_name)}} (${{esc(r.from)}}) → ${{esc(r.to_name)}} (${{esc(r.to_airport)}})</td>
+      <td><b>${{esc(r.date)}}</b></td>
+      <td style="font-weight:800;font-size:15px;color:${{r.below_threshold ? '#059669' : '#dc2626'}}">¥${{Math.round(r.price)}}${{badge}}</td>
+      <td>${{esc(r.airline)}} · ${{esc(r.flight_no)}}</td>
+      <td style="color:#64748b">${{esc(r.depart_time)}} → ${{esc(r.arrive_time)}}</td>
+      <td>
+        <a class="btn-xs btn-ctrip" href="${{esc(r.ctrip_url)}}" target="_blank" rel="noopener">携程</a>
+        <a class="btn-xs btn-gf" href="${{esc(r.gflights_url)}}" target="_blank" rel="noopener">Google</a>
+      </td>
+    </tr>`;
+  }}).join('');
+}}
+
+function pickDest(code) {{
+  curDest = code;
+  renderTabs();
+  renderDetailTable();
+}}
+
+if (curDest) {{
+  renderTabs();
+  renderDetailTable();
+}}
+"""
 
     return f"""<!DOCTYPE html>
-<html lang="zh">
+<html lang="zh-CN">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>机票比价 · {e(fn)}⇄{e(tn)}</title>
+<title>90天单程特价机票雷达 · {len(origins)}出发地 × {len(dests)}目的地</title>
 <style>{CSS}</style>
 </head>
 <body>
 <div class="page">
   <div class="hero">
-    <h1>✈️ {e(fn)}（{e(fc)}）⇄ {e(tn)}（{e(tc)}）</h1>
-    <div class="sub">机票多平台价格监控 · {e(q['query_time'])} · 数据仅供参考</div>
+    <h1>🌏 单程特价机票全景矩阵雷达（{len(origins)} 出发地 × {len(dests)} 目的地）</h1>
+    <div class="sub">
+      <span class="pill">动态滚动未来 {meta['rolling_days']} 天：{e(meta['date_min'])} ~ {e(meta['date_max'])}</span>
+      <span class="pill">已覆盖 {meta['unique_dates_count']} 个出发日期 · 共 {meta['total_records']} 条底价记录</span>
+      <span>最近更新：{e(meta['query_time'])}</span>
+    </div>
   </div>
+
+  <div class="sec-title">🏆 各目的地 · 未来 90 天全场最低单程含税价（按价格从低到高）</div>
+  <div class="lb-grid">
+    {''.join(lb_cards)}
+  </div>
+
   <div class="card">
-    <div class="card-title">📊 比价结果</div>
+    <div class="sec-title">🗺️ 「出发地 × 目的地」二维交叉比价热力矩阵</div>
+    <div class="hint">💡 红框 <b>最低</b> 代表去该国家最便宜的国内出发城市；绿底 <b>好价</b> 代表已低于你设定的心理阈值。点击任意格子直接跳转携程对应日期订票页（每天4轮定时任务会自动拼齐全部90天）。</div>
     <div class="table-wrap">
       <table>
-        <thead><tr><th>航线/日期</th>{ths}<th>最低价</th><th>最低价航班</th><th>起降时间</th></tr></thead>
-        <tbody>{''.join(rows_html)}</tbody>
+        <thead>
+          <tr><th class="row-hd">出发地 \\ 目的地</th>{th_cols}</tr>
+        </thead>
+        <tbody>
+          {''.join(matrix_rows)}
+        </tbody>
       </table>
     </div>
-    {total_html}
   </div>
+
   <div class="card">
-    <div class="card-title">📈 价格走势（近7天，多平台）</div>
-    <div class="trend-tabs" id="tabs"></div>
-    <div class="legend" id="lg"></div>
-    <canvas id="cv" height="250"></canvas>
-    <div class="nodata" id="nd" style="display:none">暂无足够历史数据，随监控积累后将显示</div>
+    <div class="sec-title">📅 按目的地查看未来 90 天低价日期排期 Top 45</div>
+    <div class="tabs" id="dtabs"></div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th style="text-align:left">航线（含实际落地机场）</th>
+            <th>出发日期</th>
+            <th>含税单程价</th>
+            <th>执飞航司 / 中转</th>
+            <th>起降时刻</th>
+            <th>直达比价</th>
+          </tr>
+        </thead>
+        <tbody id="dtbody"></tbody>
+      </table>
+    </div>
   </div>
-  <div class="footer">由 flight-price-monitor 自动生成 · {e(platform_desc)} · 以实际购票页面为准</div>
+
+  <div class="footer">由 GitHub Actions 每天 4 次自动更新并推送微信 · 价格为经济舱单程含税参考价，以实际出票页面为准</div>
 </div>
 <script>{js}</script>
 </body>
@@ -232,13 +293,11 @@ def main():
     if not payload.get("ok"):
         print("payload not ok, skipping")
         return
-    data = payload["data"]
-    trend = data.get("trend", {})
 
     out = Path(args.out_dir) / "report.html"
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(render(data["query"], data["summary"], trend), encoding="utf-8")
-    print(f"Report → {out}")
+    out.write_text(render_html(payload["data"]), encoding="utf-8")
+    print(f"Matrix Report → {out}")
 
 
 if __name__ == "__main__":
