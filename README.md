@@ -1,151 +1,88 @@
-# ✈️ FlightRadar — 中国多平台机票价格监控
+# 🌏 Flight Matrix Radar — 多出发地 × 多目的地 × 90天特价机票矩阵雷达
 
 <div align="center">
 
-**自动监控携程 / 飞猪 / 去哪儿 / 同程 / 途牛，每天多轮比价，降价微信提醒。**
+**不用服务器！用 GitHub Actions 免费监控「任意 $M$ 个出发地 × $N$ 个目的地 × 未来 90 天」最低机票，破预算自动汇总推微信。**
 
-[![GitHub Actions](https://github.com/zhanglong-ustc/flight-price-monitor/actions/workflows/monitor.yml/badge.svg)](https://github.com/zhanglong-ustc/flight-price-monitor/actions)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Python 3.12+](https://img.shields.io/badge/Python-3.12+-3776AB.svg)](https://python.org)
-
-[🌐 项目主页](https://zhanglong-ustc.github.io/flight-price-monitor) · [📋 示例报告](https://zhanglong-ustc.github.io/flight-price-monitor/data/report.html) · [🔀 Fork 使用](https://github.com/zhanglong-ustc/flight-price-monitor/fork)
 
 </div>
 
 ---
 
-## ✨ 功能一览
+## ✨ 为什么做这个项目？（学生党 / 背包客找低价神器）
 
-| 功能 | 说明 |
-|------|------|
-| 🔍 **五平台比价** | 飞猪/途牛（接口逆向）+ 携程/去哪儿/同程（Playwright 自动化） |
-| 📅 **多日期对比** | 同时监控多个出发日期，自动挑出最便宜那天 |
-| 📈 **价格走势图** | SQLite 历史入库，多平台叠加折线图，7天趋势一目了然 |
-| 💬 **微信降价提醒** | Server酱推送，含价格/平台/航班/链接，推送去抖不轰炸 |
-| ⚙️ **GitHub Actions** | 免费定时运行（每天4次），无需服务器，Fork即用 |
-| 🌐 **自动生成报告** | 每轮抓取后自动生成 HTML 可视化报告，Push 到 GitHub Pages |
+传统机票监控往往只能盯**单一城市、固定某一天**。但出去穷游时，大家真正关心的是：
+> *“未来 3 个月内，去东南亚 / 斯里兰卡 / 埃及 / 海岛，**到底哪一天、从国内哪个城市出发最便宜**？”*
 
-## 🚀 快速开始（5分钟）
+本项目基于 [zhanglong-ustc/flight-price-monitor](https://github.com/zhanglong-ustc/flight-price-monitor) 深度升级，专为**跨城市全交叉比价**打造：
 
-### 方式一：GitHub Actions（推荐，无需服务器）
+| 核心能力 | 说明 |
+| :--- | :--- |
+| 🗺️ **$M \times N$ 全矩阵自动配对** | 在 `config.yaml` 分别填出发地池与目的地池，自动交叉扫描全部组合（支持如曼谷 `DMK+BKK` 同城双机场合并取最低价） |
+| 📅 **动态滚动 90 天分片轮询** | 配合每天 4 次 GitHub Actions 交错分片，**每 24 小时无死角扫完未来 90 天每一天**，单轮仅需 1~2 分钟，不触发限流封 IP |
+| ⚡ **国际 + 国内全航线通吃** | 内置 `gflights`（Google Flights Protobuf 高速并发引擎，免滑块查全球廉航/传统航司含税价）及携程/飞猪/去哪儿/同程/途牛爬虫 |
+| 💬 **微信防刷屏聚合推送** | 支持 **PushPlus（免费 200 条/天）** 与 **Server酱**；多日期好价自动合成 **1 张精华快报卡片**，带携程 & Google 直达订票链接 |
+| 📊 **二维热力矩阵大盘** | 自动发布到 GitHub Pages：顶部目的地地板价排行榜 ＋ 中部二维交叉热力表 ＋ 底部各目的地 90 天低价日历 |
 
-1. **Fork 本仓库**：点击右上角 [Fork](https://github.com/zhanglong-ustc/flight-price-monitor/fork)
+---
 
-2. **配置行程**：在 Actions 标签页手动触发时填入参数，或修改 `config.example.yaml` 后改名为 `config.yaml` 提交
+## 🚀 3 分钟白嫖部署指南（Fork 即用，零服务器成本）
 
-3. **开启 GitHub Pages**：  
-   Settings → Pages → Source 选 `Deploy from branch` → Branch 选 `main` / `docs` 文件夹
+### 第 1 步：Fork 本仓库并开启 GitHub Pages
+1. 点击右上角 **Fork** 到你自己的账号下。
+2. 进入你仓库的 **Settings → Pages**：
+   - **Source** 选择 `Deploy from a branch`
+   - **Branch** 选择 `main`，目录选 `/docs`，点击 **Save**。
 
-4. **配置微信提醒**（可选）：  
-   - 访问 [sct.ftqq.com](https://sct.ftqq.com/) 扫码登录，获取 `SendKey`  
-   - Settings → Secrets and variables → Actions → New repository secret  
-   - Name: `SERVERCHAN_SEND_KEY`，Value: 你的 SendKey
+### 第 2 步：绑定微信推送（二选一）
+- **方式 A：PushPlus（推荐，免费额度 200 条/天）**
+  1. 打开 [pushplus.plus](https://www.pushplus.plus/) 微信扫码登录，复制你的 **Token**。
+  2. 进入仓库 **Settings → Secrets and variables → Actions → New repository secret**：
+     - `Name`: `PUSHPLUS_TOKEN`
+     - `Secret`: 粘贴你的 Token → **Add secret**。
+- **方式 B：Server酱（免费 5 条/天）**
+  - 在 [sct.ftqq.com](https://sct.ftqq.com/) 获取 `SendKey`，添加名为 `SERVERCHAN_SEND_KEY` 的 Repository secret。
 
-5. **手动触发测试**：  
-   Actions → `Flight Price Monitor` → `Run workflow` → 填入行程参数 → Run
-
-### 方式二：本地运行
-
-```bash
-git clone https://github.com/zhanglong-ustc/flight-price-monitor.git
-cd flight-price-monitor
-
-# Python 3.12+（需要 uv 或直接 pip）
-python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
-python -m playwright install chromium               # 携程/去哪儿/同程需要
-
-# 配置
-cp config.example.yaml config.yaml
-# 编辑 config.yaml，修改航线和日期...
-
-# 运行一次（测试用）
-python main.py --once
-
-# 定时运行（持续监控）
-nohup python main.py &
-```
-
-## ⚙️ 配置说明
+### 第 3 步：按需修改你的出发地与目的地（`config.yaml`）
+直接在线编辑仓库根目录的 `config.yaml`：
 
 ```yaml
-routes:
-  - from: LZO          # 出发地三字码
-    from_name: 泸州
-    to: BJS             # 目的地三字码
-    to_name: 北京
-    dates:
-      - "2026-09-30"
-      - "2026-10-01"
-      - "2026-10-02"
-    alert_threshold: 800  # 低于此价触发微信提醒（0 = 关闭）
+matrix:
+  rolling_days: 90          # 动态监控「明天 ~ 未来第90天」（也可改用 start_date + end_date 固定区间）
+  shards: 4                 # 每天4次定时运行自动拼齐全部90天
+  manual_step_days: 4       # 手动触发测试时的抽样步长
+  max_workers: 10           # 并发线程数
 
-  - from: BJS           # 回程
-    from_name: 北京
-    to: LZO
-    to_name: 泸州
-    dates:
-      - "2026-10-06"
-    alert_threshold: 800
+  origins:
+    - { code: CGO, name: 郑州 }
+    - { code: WUH, name: 武汉 }
+    - { code: TFU, name: 成都 }
+    - { code: XIY, name: 西安 }
+    - { code: PVG, name: 上海 }
+    - { code: CAN, name: 广州 }
+    - { code: KMG, name: 昆明 }
 
-platforms: [fliggy, tuniu, qunar, tongcheng]  # 可选: ctrip, fliggy, tuniu, qunar, tongcheng
-
-notifier:
-  push_drop_min: 30     # 降幅 ≥ 30元 才再次推送
-  serverchan:
-    enabled: true
-    send_key: "SCTxxxxxxxxxx"
+  destinations:
+    - { code: KTI, name: 金边,   alert_threshold: 650 }   # 注意金边新德崇国际机场代码为 KTI
+    - { code: BKK, airports: [DMK, BKK], name: 曼谷, alert_threshold: 550 }
+    - { code: KUL, name: 吉隆坡, alert_threshold: 550 }
+    - { code: DPS, name: 巴厘岛, alert_threshold: 900 }
+    - { code: CMB, name: 科伦坡, alert_threshold: 1100 }
+    - { code: CAI, name: 开罗,   alert_threshold: 1800 }
 ```
 
-### 常用城市三字码
+### 第 4 步：启动首轮扫描并查看大盘
+1. 打开仓库 **Actions → Flight Price Monitor → Run workflow**，保持默认点击绿色的 **Run workflow**。
+2. 等待约 1~2 分钟跑绿后，访问你的专属在线比价大盘：
+   `https://<你的GitHub用户名>.github.io/<你的仓库名>/data/report.html`
 
-| 城市 | 代码 | 城市 | 代码 | 城市 | 代码 |
-|------|------|------|------|------|------|
-| 北京 | BJS | 上海 | SHA | 广州 | CAN |
-| 深圳 | SZX | 成都 | CTU | 重庆 | CKG |
-| 杭州 | HGH | 西安 | SIA | 昆明 | KMG |
-| 泸州 | LZO | 厦门 | XMN | 武汉 | WUH |
-| 南京 | NKG | 贵阳 | KWE | 三亚 | SYX |
+---
 
-## 📂 项目结构
-
-```
-flight-price-monitor/
-├── main.py                    # 主入口（定时调度）
-├── config.example.yaml        # 配置模板
-├── requirements.txt
-├── crawlers/                  # 各平台爬虫
-│   ├── fliggy.py              # 飞猪（httpx 逆向）
-│   ├── tuniu.py               # 途牛（httpx 逆向）
-│   ├── ctrip.py               # 携程（Playwright）
-│   ├── qunar.py               # 去哪儿（Playwright）
-│   └── tongcheng.py           # 同程（Playwright）
-├── core/                      # 核心模块
-│   ├── models.py              # 数据模型
-│   ├── storage.py             # SQLite 存储
-│   ├── alerter.py             # 低价告警逻辑
-│   ├── notifier.py            # Server酱推送
-│   └── scheduler.py           # APScheduler 调度
-├── scripts/
-│   ├── build_config.py        # Actions 参数 → config.yaml
-│   ├── export_results.py      # SQLite → JSON（供 Pages 用）
-│   └── render_report.py       # JSON → HTML 可视化报告
-├── .github/workflows/
-│   └── monitor.yml            # GitHub Actions 工作流
-└── docs/                      # GitHub Pages
-    ├── index.html             # 项目介绍主页
-    └── data/
-        ├── latest.json        # 最新抓取结果（自动更新）
-        └── report.html        # 可视化比价报告（自动更新）
-```
-
-## ⚠️ 注意事项
-
-- 本项目仅用于**个人学习和出行参考**，请勿高频请求
-- 爬虫可能因平台改版失效，如遇 `NO_RESULTS` 请查看 `debug/` 目录排查
-- 途牛同 IP 每10分钟约3次成功后触发风控（属预期，飞猪兜底）
-- 价格为含税最低价，与实付价可能有小幅差异，以购票页面为准
+## ⚠️ 使用须知
+- 本项目仅供个人学习与旅行比价参考，请合理控制查询频率。
+- 页面展示为经济舱单程含税参考底价（廉航通常仅含 7kg 随身行李），最终价格与余票请以跳转后的实际购票页为准。
 
 ## 📄 License
-
-MIT © 2026 [Long Zhang](https://zhanglong-ustc.github.io)
+MIT License（致谢原项目 [zhanglong-ustc/flight-price-monitor](https://github.com/zhanglong-ustc/flight-price-monitor) 与 [AWeirdDev/flights](https://github.com/AWeirdDev/flights)）。
