@@ -31,6 +31,7 @@ class Route:
     dates: list
     alert_threshold: float = 0
     to_airports: List[str] = field(default_factory=list)
+    group: str = "matrix"
 
     def __post_init__(self):
         if not self.to_airports:
