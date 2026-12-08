@@ -38,7 +38,7 @@ routes:
 
 platforms:
   - ctrip_cal
-  - gflights
+  # - gflights  # GitHub Actions 节点易触发 Google Flights 限流导致超时，携程 15380 单次即可拿满 51 条航线全部 90 天含税底价；本地使用可按需取消注释
 
 schedule:
   interval_minutes: 90
