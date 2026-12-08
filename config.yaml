@@ -35,6 +35,15 @@ routes:
   - { from: CMB, from_name: 科伦坡, to: WUH, to_name: 武汉, alert_threshold: 1500, group: return_cmb_cn }
   - { from: CMB, from_name: 科伦坡, to: CGO, to_name: 郑州, alert_threshold: 1600, group: return_cmb_cn }
   - { from: CMB, from_name: 科伦坡, to: XIY, to_name: 西安, alert_threshold: 1600, group: return_cmb_cn }
+  # 曼谷返程监控：曼谷（BKK）→ 国内主要口岸（串联斯里兰卡/泰国返程闭环）
+  - { from: BKK, from_name: 曼谷, to: CAN, to_name: 广州, alert_threshold: 600, group: return_bkk_cn }
+  - { from: BKK, from_name: 曼谷, to: TFU, to_name: 成都, alert_threshold: 650, group: return_bkk_cn }
+  - { from: BKK, from_name: 曼谷, to: KMG, to_name: 昆明, alert_threshold: 650, group: return_bkk_cn }
+  - { from: BKK, from_name: 曼谷, to: XIY, to_name: 西安, alert_threshold: 700, group: return_bkk_cn }
+  - { from: BKK, from_name: 曼谷, to: PVG, to_name: 上海, alert_threshold: 720, group: return_bkk_cn }
+  - { from: BKK, from_name: 曼谷, to: WUH, to_name: 武汉, alert_threshold: 750, group: return_bkk_cn }
+  - { from: BKK, from_name: 曼谷, to: PEK, to_name: 北京, alert_threshold: 800, group: return_bkk_cn }
+  - { from: BKK, from_name: 曼谷, to: CGO, to_name: 郑州, alert_threshold: 850, group: return_bkk_cn }
 
 platforms:
   - ctrip_cal
