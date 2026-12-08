@@ -24,6 +24,18 @@ matrix:
     - { code: CMB, name: 科伦坡, alert_threshold: 1100 }
     - { code: CAI, name: 开罗,   alert_threshold: 1800 }
 
+# 专项返程监控：斯里兰卡（科伦坡 CMB）→ 曼谷 & 国内主要口岸（自动跟随上方 rolling_days: 90 动态滚动）
+routes:
+  - { from: CMB, from_name: 科伦坡, to: BKK, to_name: 曼谷, airports: [DMK, BKK], alert_threshold: 950, group: return_cmb_bkk }
+  - { from: CMB, from_name: 科伦坡, to: CAN, to_name: 广州, alert_threshold: 1250, group: return_cmb_cn }
+  - { from: CMB, from_name: 科伦坡, to: PVG, to_name: 上海, alert_threshold: 1350, group: return_cmb_cn }
+  - { from: CMB, from_name: 科伦坡, to: PEK, to_name: 北京, alert_threshold: 1350, group: return_cmb_cn }
+  - { from: CMB, from_name: 科伦坡, to: KMG, to_name: 昆明, alert_threshold: 1450, group: return_cmb_cn }
+  - { from: CMB, from_name: 科伦坡, to: TFU, to_name: 成都, alert_threshold: 1500, group: return_cmb_cn }
+  - { from: CMB, from_name: 科伦坡, to: WUH, to_name: 武汉, alert_threshold: 1500, group: return_cmb_cn }
+  - { from: CMB, from_name: 科伦坡, to: CGO, to_name: 郑州, alert_threshold: 1600, group: return_cmb_cn }
+  - { from: CMB, from_name: 科伦坡, to: XIY, to_name: 西安, alert_threshold: 1600, group: return_cmb_cn }
+
 platforms:
   - ctrip_cal
   - gflights
