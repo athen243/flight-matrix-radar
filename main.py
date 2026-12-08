@@ -74,11 +74,12 @@ def _compute_matrix_dates(mcfg: dict, logger) -> List[str]:
 
 def build_routes(cfg: dict, logger=None) -> List[Route]:
     routes: List[Route] = []
+    matrix_dates: List[str] = []
 
     # 1. 优先支持 matrix 笛卡尔积配置
     mcfg = cfg.get("matrix")
     if isinstance(mcfg, dict):
-        dates = _compute_matrix_dates(mcfg, logger) if logger else list(mcfg.get("dates") or [])
+        matrix_dates = _compute_matrix_dates(mcfg, logger) if logger else list(mcfg.get("dates") or [])
         origins = mcfg.get("origins") or []
         destinations = mcfg.get("destinations") or []
         default_th = float(mcfg.get("alert_threshold", 0) or 0)
@@ -99,23 +100,26 @@ def build_routes(cfg: dict, logger=None) -> List[Route]:
                         from_name=oname,
                         to_code=dc,
                         to_name=dname,
-                        dates=dates,
+                        dates=matrix_dates,
                         alert_threshold=th,
                         to_airports=airports,
+                        group="matrix",
                     )
                 )
 
-    # 2. 兼容附加的独立 routes 列表
+    # 2. 兼容附加的独立 routes 列表（未显式填写 dates 时自动沿用 matrix 90天日期列表）
     for r in cfg.get("routes") or []:
+        r_dates = list(r.get("dates") or []) or matrix_dates
         routes.append(
             Route(
                 from_code=r["from"].upper(),
                 from_name=r.get("from_name", r["from"]),
                 to_code=r["to"].upper(),
                 to_name=r.get("to_name", r["to"]),
-                dates=list(r.get("dates", [])),
+                dates=r_dates,
                 alert_threshold=float(r.get("alert_threshold", 0) or 0),
                 to_airports=[a.upper() for a in (r.get("airports") or [r["to"]])],
+                group=str(r.get("group") or "extra"),
             )
         )
     return routes
