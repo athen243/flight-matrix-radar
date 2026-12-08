@@ -217,7 +217,7 @@ class Alerter:
         if extra_best_list:
             lines.extend([
                 "---",
-                "## 🔄 专项返程监控汇总（科伦坡出发）",
+                "## 🔄 专项返程监控汇总（科伦坡 / 曼谷出发）",
                 "",
             ])
             for idx, (rt, bp) in enumerate(extra_best_list, 1):
