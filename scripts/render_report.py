@@ -61,6 +61,7 @@ tr:last-child td{border-bottom:none}
 .md{font-size:11px;color:var(--sub);margin-top:2px}
 .wtag{display:inline-block;font-size:10px;font-weight:700;background:#dc2626;color:#fff;padding:0 5px;border-radius:4px;margin-left:3px;vertical-align:text-top}
 .dtag{display:inline-block;font-size:10px;font-weight:700;background:#059669;color:#fff;padding:0 5px;border-radius:4px;margin-left:3px;vertical-align:text-top}
+.rtag{display:inline-block;font-size:10px;font-weight:700;background:#2563eb;color:#fff;padding:0 5px;border-radius:4px;margin-left:4px;vertical-align:text-top}
 .na{color:#cbd5e1;font-size:13px}
 
 .tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
@@ -81,6 +82,9 @@ def render_html(data: dict) -> str:
     lb = data["leaderboard"]
     grid = data["matrix_grid"]
     details = data["details_by_dest"]
+    extra_routes = data.get("extra_routes") or []
+    extra_groups = data.get("extra_groups") or []
+    extra_details = data.get("extra_details") or {}
 
     # 1. 顶部排行榜卡片
     lb_cards = []
@@ -160,9 +164,99 @@ def render_html(data: dict) -> str:
             )
         matrix_rows.append("<tr>" + "".join(tds) + "</tr>")
 
-    # 3. 底部按目的地切换的前45条低价日期明细 JS
-    details_json = json.dumps(details, ensure_ascii=False)
-    dests_json = json.dumps(dests, ensure_ascii=False)
+    # 3. 专项返程监控独立卡片（科伦坡 -> 曼谷 & 国内各大口岸）
+    extra_section_html = ""
+    if extra_routes:
+        bkk_items = [r for r in extra_routes if r.get("group") == "return_cmb_bkk"]
+        cn_items = [r for r in extra_routes if r.get("group") != "return_cmb_bkk"]
+        cn_items.sort(key=lambda x: (x.get("min_price") is None, x.get("min_price") or 999999))
+        cn_prices = [x["min_price"] for x in cn_items if x.get("min_price") is not None]
+        cn_min = min(cn_prices) if cn_prices else None
+
+        extra_rows_html = []
+        for item in bkk_items + cn_items:
+            fc = item["from"]
+            tc = item["to"]
+            fname = item["from_name"]
+            tname = item["to_name"]
+            th = float(item.get("threshold") or 0)
+            is_bkk = (item.get("group") == "return_cmb_bkk")
+            role_tag = "<span class='rtag'>中转/串游</span>" if is_bkk else ""
+            route_label = f"{e(fname)} ({e(fc)}) → {e(tname)} ({e(tc)}){role_tag}"
+
+            if item.get("min_price") is None:
+                extra_rows_html.append(
+                    f"<tr>"
+                    f"<td style='text-align:left;font-weight:700'>{route_label}</td>"
+                    f"<td class='na'>待扫描</td>"
+                    f"<td class='na'>—</td>"
+                    f"<td class='na'>目标 ≤ ¥{th:.0f}</td>"
+                    f"<td class='na'>—</td>"
+                    f"<td class='na'>—</td>"
+                    f"</tr>"
+                )
+                continue
+
+            mp = float(item["min_price"])
+            bdate = item.get("best_date") or ""
+            is_cn_win = (not is_bkk) and (cn_min is not None) and (mp == cn_min)
+            is_deal = bool(item.get("below_threshold"))
+            tags = ""
+            if is_cn_win:
+                tags += "<span class='wtag'>最低</span>"
+            elif is_deal:
+                tags += "<span class='dtag'>好价</span>"
+            price_color = "#dc2626" if is_cn_win else ("#059669" if is_deal else "#1e293b")
+            deal_days = int(item.get("deal_days") or 0)
+            scanned_days = int(item.get("scanned_days") or 0)
+            airline = item.get("airline") or ""
+            fno = item.get("flight_no") or ""
+            dtime = item.get("depart_time") or ""
+            atime = item.get("arrive_time") or ""
+            time_part = f" · {e(dtime)}→{e(atime)}" if dtime and atime else ""
+            al_str = f"{e(airline)} {e(fno)}{time_part}".strip() or "含税低价"
+            curl = item.get("ctrip_url") or "#"
+            gurl = item.get("gflights_url") or "#"
+
+            extra_rows_html.append(
+                f"<tr>"
+                f"<td style='text-align:left;font-weight:700'>{route_label}</td>"
+                f"<td style='font-weight:800;font-size:16px;color:{price_color}'>¥{mp:.0f}{tags}</td>"
+                f"<td><b>{e(bdate)}</b></td>"
+                f"<td>{deal_days}/{scanned_days} 天 ≤ ¥{th:.0f}</td>"
+                f"<td style='color:#475569'>{al_str}</td>"
+                f"<td>"
+                f"<a class='btn-xs btn-ctrip' href='{e(curl)}' target='_blank' rel='noopener'>携程订票</a> "
+                f"<a class='btn-xs btn-gf' href='{e(gurl)}' target='_blank' rel='noopener'>Google实价</a>"
+                f"</td>"
+                f"</tr>"
+            )
+
+        extra_section_html = (
+            "<div class='card'>"
+            "<div class='sec-title'>🔄 斯里兰卡返程专盯雷达（科伦坡 CMB → 曼谷 &amp; 国内各大口岸）</div>"
+            "<div class='hint'>💡 包含科伦坡飞曼谷（串联泰国玩或转机回国）以及飞回国内 8 大口岸；国内最低价标红 <b>最低</b>，破阈值标绿 <b>好价</b>。可在下方排期表中切换「🔄 科伦坡→曼谷」「🔄 科伦坡→国内」查看全部低价日期。</div>"
+            "<div class='table-wrap'>"
+            "<table>"
+            "<thead><tr>"
+            "<th style='text-align:left'>返程航线</th>"
+            "<th>90天最低含税价</th>"
+            "<th>最便宜日期</th>"
+            "<th>好价天数 / 阈值</th>"
+            "<th>执飞航司 / 中转</th>"
+            "<th>直达订票</th>"
+            "</tr></thead>"
+            f"<tbody>{''.join(extra_rows_html)}</tbody>"
+            "</table>"
+            "</div>"
+            "</div>"
+        )
+
+    # 4. 底部按目的地/返程分组切换的前45条低价日期明细 JS
+    tab_items = list(dests) + list(extra_groups)
+    all_details = {**details, **extra_details}
+    details_json = json.dumps(all_details, ensure_ascii=False)
+    dests_json = json.dumps(tab_items, ensure_ascii=False)
 
     js = f"""
 const DETAILS = {details_json};
@@ -178,7 +272,8 @@ function renderTabs() {{
   box.innerHTML = DESTS.map(d => {{
     const cnt = (DETAILS[d.code] || []).length;
     const cls = d.code === curDest ? 'tab active' : 'tab';
-    return `<button class="${{cls}}" onclick="pickDest('${{d.code}}')">${{esc(d.name)}} (${{d.code}}) · ${{cnt}}条</button>`;
+    const codeTag = d.code.length <= 4 ? ` (${{d.code}})` : '';
+    return `<button class="${{cls}}" onclick="pickDest('${{d.code}}')">${{esc(d.name)}}${{codeTag}} · ${{cnt}}条</button>`;
   }}).join('');
 }}
 
@@ -222,7 +317,7 @@ if (curDest) {{
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>90天单程特价机票雷达 · {len(origins)}出发地 × {len(dests)}目的地</title>
+<title>90天单程特价机票雷达 · {len(origins)}出发地 × {len(dests)}目的地 + 返程监控</title>
 <style>{CSS}</style>
 </head>
 <body>
@@ -243,7 +338,7 @@ if (curDest) {{
 
   <div class="card">
     <div class="sec-title">🗺️ 「出发地 × 目的地」二维交叉比价热力矩阵</div>
-    <div class="hint">💡 红框 <b>最低</b> 代表去该国家最便宜的国内出发城市；绿底 <b>好价</b> 代表已低于你设定的心理阈值。点击任意格子直接跳转携程对应日期订票页（每天4轮定时任务会自动拼齐全部90天）。</div>
+    <div class="hint">💡 红框 <b>最低</b> 代表去该国家最便宜的国内出发城市；绿底 <b>好价</b> 代表已低于你设定的心理阈值。点击任意格子直接跳转携程对应日期订票页（每天6轮定时任务会自动拼齐全部90天）。</div>
     <div class="table-wrap">
       <table>
         <thead>
@@ -256,8 +351,10 @@ if (curDest) {{
     </div>
   </div>
 
+  {extra_section_html}
+
   <div class="card">
-    <div class="sec-title">📅 按目的地查看未来 90 天低价日期排期 Top 45</div>
+    <div class="sec-title">📅 按目的地 / 返程查看未来 90 天低价日期排期 Top 45</div>
     <div class="tabs" id="dtabs"></div>
     <div class="table-wrap">
       <table>
@@ -276,7 +373,7 @@ if (curDest) {{
     </div>
   </div>
 
-  <div class="footer">由 GitHub Actions 每天 4 次自动更新并推送微信 · 价格为经济舱单程含税参考价，以实际出票页面为准</div>
+  <div class="footer">由 GitHub Actions 每天 6 次自动更新并推送微信 · 价格为经济舱单程含税参考价，以实际出票页面为准</div>
 </div>
 <script>{js}</script>
 </body>
