@@ -75,6 +75,96 @@ def e(s) -> str:
     return html_mod.escape(str(s or ""))
 
 
+def _render_extra_card(title: str, hint: str, items: list[dict], pinned_group: str = "") -> str:
+    """渲染独立返程监控卡片表格（支持置顶特定中转分组）。"""
+    if not items:
+        return ""
+    pinned = [r for r in items if pinned_group and r.get("group") == pinned_group]
+    rest = [r for r in items if not (pinned_group and r.get("group") == pinned_group)]
+    rest.sort(key=lambda x: (x.get("min_price") is None, x.get("min_price") or 999999))
+    rest_prices = [x["min_price"] for x in rest if x.get("min_price") is not None]
+    rest_min = min(rest_prices) if rest_prices else None
+
+    rows_html = []
+    for item in pinned + rest:
+        fc = item["from"]
+        tc = item["to"]
+        fname = item["from_name"]
+        tname = item["to_name"]
+        th = float(item.get("threshold") or 0)
+        is_pinned = bool(pinned_group and item.get("group") == pinned_group)
+        role_tag = "<span class='rtag'>中转/串游</span>" if is_pinned else ""
+        route_label = f"{e(fname)} ({e(fc)}) → {e(tname)} ({e(tc)}){role_tag}"
+
+        if item.get("min_price") is None:
+            rows_html.append(
+                f"<tr>"
+                f"<td style='text-align:left;font-weight:700'>{route_label}</td>"
+                f"<td class='na'>待扫描</td>"
+                f"<td class='na'>—</td>"
+                f"<td class='na'>目标 ≤ ¥{th:.0f}</td>"
+                f"<td class='na'>—</td>"
+                f"<td class='na'>—</td>"
+                f"</tr>"
+            )
+            continue
+
+        mp = float(item["min_price"])
+        bdate = item.get("best_date") or ""
+        is_win = (not is_pinned) and (rest_min is not None) and (mp == rest_min)
+        is_deal = bool(item.get("below_threshold"))
+        tags = ""
+        if is_win:
+            tags += "<span class='wtag'>最低</span>"
+        elif is_deal:
+            tags += "<span class='dtag'>好价</span>"
+        price_color = "#dc2626" if is_win else ("#059669" if is_deal else "#1e293b")
+        deal_days = int(item.get("deal_days") or 0)
+        scanned_days = int(item.get("scanned_days") or 0)
+        airline = item.get("airline") or ""
+        fno = item.get("flight_no") or ""
+        dtime = item.get("depart_time") or ""
+        atime = item.get("arrive_time") or ""
+        time_part = f" · {e(dtime)}→{e(atime)}" if dtime and atime else ""
+        al_str = f"{e(airline)} {e(fno)}{time_part}".strip() or "含税低价"
+        curl = item.get("ctrip_url") or "#"
+        gurl = item.get("gflights_url") or "#"
+
+        rows_html.append(
+            f"<tr>"
+            f"<td style='text-align:left;font-weight:700'>{route_label}</td>"
+            f"<td style='font-weight:800;font-size:16px;color:{price_color}'>¥{mp:.0f}{tags}</td>"
+            f"<td><b>{e(bdate)}</b></td>"
+            f"<td>{deal_days}/{scanned_days} 天 ≤ ¥{th:.0f}</td>"
+            f"<td style='color:#475569'>{al_str}</td>"
+            f"<td>"
+            f"<a class='btn-xs btn-ctrip' href='{e(curl)}' target='_blank' rel='noopener'>携程订票</a> "
+            f"<a class='btn-xs btn-gf' href='{e(gurl)}' target='_blank' rel='noopener'>Google实价</a>"
+            f"</td>"
+            f"</tr>"
+        )
+
+    return (
+        "<div class='card'>"
+        f"<div class='sec-title'>{e(title)}</div>"
+        f"<div class='hint'>{hint}</div>"
+        "<div class='table-wrap'>"
+        "<table>"
+        "<thead><tr>"
+        "<th style='text-align:left'>返程航线</th>"
+        "<th>90天最低含税价</th>"
+        "<th>最便宜日期</th>"
+        "<th>好价天数 / 阈值</th>"
+        "<th>执飞航司 / 中转</th>"
+        "<th>直达订票</th>"
+        "</tr></thead>"
+        f"<tbody>{''.join(rows_html)}</tbody>"
+        "</table>"
+        "</div>"
+        "</div>"
+    )
+
+
 def render_html(data: dict) -> str:
     meta = data["meta"]
     origins = data["origins"]
@@ -164,93 +254,40 @@ def render_html(data: dict) -> str:
             )
         matrix_rows.append("<tr>" + "".join(tds) + "</tr>")
 
-    # 3. 专项返程监控独立卡片（科伦坡 -> 曼谷 & 国内各大口岸）
-    extra_section_html = ""
-    if extra_routes:
-        bkk_items = [r for r in extra_routes if r.get("group") == "return_cmb_bkk"]
-        cn_items = [r for r in extra_routes if r.get("group") != "return_cmb_bkk"]
-        cn_items.sort(key=lambda x: (x.get("min_price") is None, x.get("min_price") or 999999))
-        cn_prices = [x["min_price"] for x in cn_items if x.get("min_price") is not None]
-        cn_min = min(cn_prices) if cn_prices else None
-
-        extra_rows_html = []
-        for item in bkk_items + cn_items:
-            fc = item["from"]
-            tc = item["to"]
-            fname = item["from_name"]
-            tname = item["to_name"]
-            th = float(item.get("threshold") or 0)
-            is_bkk = (item.get("group") == "return_cmb_bkk")
-            role_tag = "<span class='rtag'>中转/串游</span>" if is_bkk else ""
-            route_label = f"{e(fname)} ({e(fc)}) → {e(tname)} ({e(tc)}){role_tag}"
-
-            if item.get("min_price") is None:
-                extra_rows_html.append(
-                    f"<tr>"
-                    f"<td style='text-align:left;font-weight:700'>{route_label}</td>"
-                    f"<td class='na'>待扫描</td>"
-                    f"<td class='na'>—</td>"
-                    f"<td class='na'>目标 ≤ ¥{th:.0f}</td>"
-                    f"<td class='na'>—</td>"
-                    f"<td class='na'>—</td>"
-                    f"</tr>"
-                )
-                continue
-
-            mp = float(item["min_price"])
-            bdate = item.get("best_date") or ""
-            is_cn_win = (not is_bkk) and (cn_min is not None) and (mp == cn_min)
-            is_deal = bool(item.get("below_threshold"))
-            tags = ""
-            if is_cn_win:
-                tags += "<span class='wtag'>最低</span>"
-            elif is_deal:
-                tags += "<span class='dtag'>好价</span>"
-            price_color = "#dc2626" if is_cn_win else ("#059669" if is_deal else "#1e293b")
-            deal_days = int(item.get("deal_days") or 0)
-            scanned_days = int(item.get("scanned_days") or 0)
-            airline = item.get("airline") or ""
-            fno = item.get("flight_no") or ""
-            dtime = item.get("depart_time") or ""
-            atime = item.get("arrive_time") or ""
-            time_part = f" · {e(dtime)}→{e(atime)}" if dtime and atime else ""
-            al_str = f"{e(airline)} {e(fno)}{time_part}".strip() or "含税低价"
-            curl = item.get("ctrip_url") or "#"
-            gurl = item.get("gflights_url") or "#"
-
-            extra_rows_html.append(
-                f"<tr>"
-                f"<td style='text-align:left;font-weight:700'>{route_label}</td>"
-                f"<td style='font-weight:800;font-size:16px;color:{price_color}'>¥{mp:.0f}{tags}</td>"
-                f"<td><b>{e(bdate)}</b></td>"
-                f"<td>{deal_days}/{scanned_days} 天 ≤ ¥{th:.0f}</td>"
-                f"<td style='color:#475569'>{al_str}</td>"
-                f"<td>"
-                f"<a class='btn-xs btn-ctrip' href='{e(curl)}' target='_blank' rel='noopener'>携程订票</a> "
-                f"<a class='btn-xs btn-gf' href='{e(gurl)}' target='_blank' rel='noopener'>Google实价</a>"
-                f"</td>"
-                f"</tr>"
+    # 3. 专项返程监控独立卡片（斯里兰卡返程 + 曼谷返程各自独立表格）
+    extra_sections: list[str] = []
+    cmb_items = [r for r in extra_routes if r.get("group") in ("return_cmb_bkk", "return_cmb_cn")]
+    bkk_cn_items = [r for r in extra_routes if r.get("group") == "return_bkk_cn"]
+    other_items = [
+        r for r in extra_routes
+        if r.get("group") not in ("return_cmb_bkk", "return_cmb_cn", "return_bkk_cn")
+    ]
+    if cmb_items:
+        extra_sections.append(
+            _render_extra_card(
+                "🔄 斯里兰卡返程专盯雷达（科伦坡 CMB → 曼谷 & 国内各大口岸）",
+                "💡 包含科伦坡飞曼谷（串联泰国玩或转机回国）以及飞回国内 8 大口岸；国内最低价标红 <b>最低</b>，破阈值标绿 <b>好价</b>。可在下方排期表中切换「🔄 科伦坡→曼谷」「🔄 科伦坡→国内」查看全部低价日期。",
+                cmb_items,
+                pinned_group="return_cmb_bkk",
             )
-
-        extra_section_html = (
-            "<div class='card'>"
-            "<div class='sec-title'>🔄 斯里兰卡返程专盯雷达（科伦坡 CMB → 曼谷 &amp; 国内各大口岸）</div>"
-            "<div class='hint'>💡 包含科伦坡飞曼谷（串联泰国玩或转机回国）以及飞回国内 8 大口岸；国内最低价标红 <b>最低</b>，破阈值标绿 <b>好价</b>。可在下方排期表中切换「🔄 科伦坡→曼谷」「🔄 科伦坡→国内」查看全部低价日期。</div>"
-            "<div class='table-wrap'>"
-            "<table>"
-            "<thead><tr>"
-            "<th style='text-align:left'>返程航线</th>"
-            "<th>90天最低含税价</th>"
-            "<th>最便宜日期</th>"
-            "<th>好价天数 / 阈值</th>"
-            "<th>执飞航司 / 中转</th>"
-            "<th>直达订票</th>"
-            "</tr></thead>"
-            f"<tbody>{''.join(extra_rows_html)}</tbody>"
-            "</table>"
-            "</div>"
-            "</div>"
         )
+    if bkk_cn_items:
+        extra_sections.append(
+            _render_extra_card(
+                "🇹🇭 曼谷返程专盯雷达（曼谷 BKK → 国内各大口岸）",
+                "💡 覆盖曼谷（廊曼 DMK / 素万那普 BKK）飞回国内 8 大口岸，可衔接「科伦坡→曼谷」或纯泰国游返程闭环；最低价标红 <b>最低</b>，破阈值标绿 <b>好价</b>。可在下方切换「🔄 曼谷→国内」查看全部低价日期。",
+                bkk_cn_items,
+            )
+        )
+    if other_items:
+        extra_sections.append(
+            _render_extra_card(
+                "🔄 其余专项返程监控",
+                "💡 自定义专项监控航线最低含税价汇总。",
+                other_items,
+            )
+        )
+    extra_section_html = "".join(extra_sections)
 
     # 4. 底部按目的地/返程分组切换的前45条低价日期明细 JS
     tab_items = list(dests) + list(extra_groups)
